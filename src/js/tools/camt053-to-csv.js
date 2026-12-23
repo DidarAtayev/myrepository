@@ -12,12 +12,12 @@ const columns = [
   { key: 'currency', label: 'Currency' },
   { key: 'status', label: 'Status' },
   { key: 'reversal', label: 'Reversal' },
-  { key: 'counterparty', label: 'Counterparty' },
+  { key: 'counterparty', label: 'Counterparty', class: 'mid' },
   { key: 'counterparty_account', label: 'Counterparty account', class: 'mono nowrap' },
   { key: 'end_to_end_id', label: 'End-to-end ID', class: 'mono nowrap' },
   { key: 'bank_reference', label: 'Bank reference', class: 'mono nowrap' },
   { key: 'transaction_code', label: 'Transaction code', class: 'mono nowrap' },
-  { key: 'description', label: 'Description' },
+  { key: 'description', label: 'Description', class: 'wide' },
 ];
 
 setupStatementTool({

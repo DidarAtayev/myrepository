@@ -13,7 +13,7 @@ const columns = [
   { key: 'type', label: 'Type' },
   { key: 'reference', label: 'Reference', class: 'mono nowrap' },
   { key: 'bank_reference', label: 'Bank reference', class: 'mono nowrap' },
-  { key: 'description', label: 'Description' },
+  { key: 'description', label: 'Description', class: 'wide' },
 ];
 
 setupStatementTool({
