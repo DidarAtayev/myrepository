@@ -2,8 +2,8 @@
 // (which lives in src/pages/<slug>.html) is declared here.
 
 export const site = {
-  // Working title: change it here once a brand and a domain are chosen.
-  name: 'Payment Message Tools',
+  // The name follows the domain, payfiletools.com.
+  name: 'Pay File Tools',
   tagline: 'Read, check and convert payment messages and bank files in your browser',
   description:
     'Free browser-based tools for payment messages and bank files: SWIFT MT parser, MT940 and camt.053 to CSV converters, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser. Nothing is uploaded.',
