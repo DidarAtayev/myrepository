@@ -1,5 +1,6 @@
 // SWIFT FIN (MT) message parser: block structure, headers, text-block fields,
 // plus statement extraction for MT940 / MT942 / MT950.
+import { isRealDate } from './dates.js';
 import { balanceCheck } from './money.js';
 
 const MT_TITLES = {
@@ -163,6 +164,11 @@ function isoDate(yymmdd) {
   // SWIFT convention: 80-99 -> 19xx, 00-79 -> 20xx.
   const year = yy >= 80 ? 1900 + yy : 2000 + yy;
   return `${year}-${yymmdd.slice(2, 4)}-${yymmdd.slice(4, 6)}`;
+}
+
+/** A date for the reader of a decoded field: said plainly when the day does not exist. */
+function shownDate(iso) {
+  return iso && !isRealDate(iso) ? `${iso} – not a real calendar date` : iso;
 }
 
 function bicFromLt(lt) {
@@ -330,7 +336,7 @@ function decodeField(tag, value) {
   switch (tag) {
     case '32A': {
       const m = value.match(/^(\d{6})([A-Z]{3})(\d+,\d*)$/);
-      return m && [['Value date', isoDate(m[1])], ['Currency', m[2]], ['Amount', mtAmount(m[3])]];
+      return m && [['Value date', shownDate(isoDate(m[1]))], ['Currency', m[2]], ['Amount', mtAmount(m[3])]];
     }
     case '32B': case '33B': case '71F': case '71G': {
       const m = value.match(/^([A-Z]{3})(\d+,\d*)$/);
@@ -340,7 +346,7 @@ function decodeField(tag, value) {
       const b = parseBalance(value);
       return b && [
         ['Side', b.credit ? 'Credit' : 'Debit'],
-        ['Date', b.date],
+        ['Date', shownDate(b.date)],
         ['Currency', b.currency],
         ['Amount', b.amount],
       ];
@@ -348,8 +354,8 @@ function decodeField(tag, value) {
     case '61': {
       const s = parseStatementLine(value);
       if (!s) return null;
-      const rows = [['Value date', s.valueDate]];
-      if (s.entryDate) rows.push(['Entry date', s.entryDate]);
+      const rows = [['Value date', shownDate(s.valueDate)]];
+      if (s.entryDate) rows.push(['Entry date', shownDate(s.entryDate)]);
       rows.push(
         ['Side', { C: 'Credit', D: 'Debit', RC: 'Reversal of credit', RD: 'Reversal of debit' }[s.mark]],
         ['Amount', s.amount],
@@ -489,7 +495,12 @@ export function parseMt(input, { assumeMt = null } = {}) {
 
 /**
  * Extracts statements from MT940 / MT942 / MT950 text (one or many messages).
- * Returns { statements: [{account, statementNumber, currency, opening, closing, available, transactions}], warnings }.
+ * Returns { statements, warnings, problems, leftOut }:
+ * - statements: [{account, statementNumber, currency, opening, closing, available, transactions, check, unchecked}]
+ *   where `check` holds the figures of the balance check and `unchecked` says why there is none;
+ * - warnings: things the reader should know that leave the rows complete;
+ * - problems: lines that are not in the rows, and statements that contradict themselves;
+ * - leftOut: how many statement lines could not be read.
  */
 export function parseStatements(input) {
   const messages = splitMessages(input);
@@ -498,10 +509,11 @@ export function parseStatements(input) {
   }
   const statements = [];
   const warnings = [];
+  const problems = [];
 
-  messages.forEach((message, index) => {
+  for (const message of messages) {
     const mt = parseMt(message);
-    const st = {
+    const fresh = () => ({
       mt: mt.mt,
       reference: null,
       account: null,
@@ -511,9 +523,32 @@ export function parseStatements(input) {
       closing: null,
       available: null,
       transactions: [],
-    };
+      unread: 0,
+      seen: new Set(),
+    });
+    let st = fresh();
     let last = null;
+    // The number the statement will have on the page, for the messages about it.
+    const name = () => `Statement ${statements.length + 1}`;
+    const close = () => {
+      if (st.account || st.opening || st.closing || st.transactions.length > 0 || st.unread > 0) statements.push(st);
+      st = fresh();
+      last = null;
+    };
+    const checkDate = (what, date, where, inRows = false) => {
+      if (!date || isRealDate(date)) return;
+      warnings.push(`${name()}: the ${what} ${date} in "${where}" is not a real calendar date.${inRows ? ' The CSV has it as the file does.' : ''}`);
+    };
+
     for (const f of mt.fields) {
+      const head = `:${f.tag}:${f.value.split('\n')[0]}`;
+      // Each of these three fields opens a statement and occurs once in it. Seeing one again means that
+      // the next statement has begun, also when the file puts nothing between the two.
+      const opener = { 20: '20', 25: '25', '25P': '25', '60F': '60', '60M': '60' }[f.tag];
+      if (opener) {
+        if (st.seen.has(opener) || (opener !== '60' && st.seen.has('60'))) close();
+        st.seen.add(opener);
+      }
       switch (f.tag) {
         case '20':
           st.reference = f.value.trim();
@@ -526,25 +561,30 @@ export function parseStatements(input) {
           break;
         case '60F': case '60M':
           st.opening = parseBalance(f.value);
-          if (st.opening) st.currency = st.opening.currency;
+          if (!st.opening) warnings.push(`${name()}: the opening balance "${head}" could not be read.`);
+          else checkDate('date of the opening balance', st.opening.date, head);
           break;
         case '62F': case '62M':
           st.closing = parseBalance(f.value);
-          if (st.closing && !st.currency) st.currency = st.closing.currency;
+          if (!st.closing) warnings.push(`${name()}: the closing balance "${head}" could not be read.`);
+          else checkDate('date of the closing balance', st.closing.date, head);
           break;
         case '64':
           st.available = parseBalance(f.value);
           break;
         case '34F':
-          if (!st.currency) st.currency = f.value.slice(0, 3);
+          if (!st.floorCurrency) st.floorCurrency = f.value.slice(0, 3);
           break;
         case '61': {
           const line = parseStatementLine(f.value);
           if (!line) {
-            warnings.push(`Statement ${index + 1}: could not read statement line ":61:${f.value.split('\n')[0]}".`);
+            st.unread++;
+            problems.push(`${name()}: the line "${head}" could not be read and is not in the CSV.`);
             last = null;
             break;
           }
+          checkDate('value date', line.valueDate, head, true);
+          checkDate('entry date', line.entryDate, head, true);
           line.info = '';
           st.transactions.push(line);
           last = line;
@@ -561,19 +601,41 @@ export function parseStatements(input) {
           last = null;
       }
     }
-    if (st.account || st.transactions.length > 0 || st.opening) statements.push(st);
-  });
+    close();
+  }
 
   if (statements.length === 0) throw new Error('The text has SWIFT fields, but none of them belong to a statement (MT940, MT942 or MT950).');
 
   // Sanity check that auditors care about: opening + movements = closing.
   // The result travels with the statement, so a page can show the figures next to it.
-  for (const st of statements) {
-    if (!st.opening || !st.closing) continue;
-    st.check = balanceCheck(st.opening, st.transactions, st.closing);
-    if (st.check) st.balanced = st.check.balanced;
-  }
-  return { statements, warnings };
+  statements.forEach((st, i) => {
+    const { opening, closing } = st;
+    delete st.seen;
+    if (opening && closing && opening.currency !== closing.currency) {
+      // The lines of a statement carry no currency of their own, so there is none to give them here.
+      st.unchecked = `the opening balance is in ${opening.currency} and the closing balance in ${closing.currency}`;
+      problems.push(
+        `Statement ${i + 1}: ${st.unchecked}. A statement is kept in one currency, so this file contradicts itself. The balance check was not done, and the currency of the entries is left empty.`,
+      );
+      return;
+    }
+    st.currency = opening?.currency ?? closing?.currency ?? st.floorCurrency ?? null;
+    if (!opening && !closing) st.unchecked = 'the file gives no opening and no closing balance';
+    else if (!opening) st.unchecked = 'the file gives no opening balance (:60F:) that can be read';
+    else if (!closing) st.unchecked = 'the file gives no closing balance (:62F:) that can be read';
+    else {
+      const check = balanceCheck(opening, st.transactions, closing);
+      if (!check) st.unchecked = 'an amount has more decimal places than the tool can add up';
+      else if (check.balanced && st.unread > 0) {
+        // A sum that comes out right proves nothing when lines are missing from it.
+        st.unchecked = `${st.unread} statement line${st.unread === 1 ? '' : 's'} could not be read`;
+      } else {
+        st.check = check;
+        st.balanced = check.balanced;
+      }
+    }
+  });
+  return { statements, warnings, problems, leftOut: statements.reduce((sum, st) => sum + st.unread, 0) };
 }
 
 /** Flat rows for CSV export: one row per statement line. */

@@ -151,12 +151,21 @@ export function wireInput({ samples = {}, run, live = true }) {
     if (!file) return;
     input.value = await readFile(file);
     input.dataset.filename = file.name;
+    own = true;
     trigger();
     reveal();
   };
 
+  // A sample replaces what is in the box. What the visitor typed, pasted or opened is their own
+  // work, and is not thrown away without asking; a sample or an example from a link is not.
+  let own = false;
+  input.addEventListener('input', () => {
+    own = input.value.trim() !== '';
+  });
   for (const button of document.querySelectorAll('[data-sample]')) {
     button.addEventListener('click', () => {
+      if (own && !window.confirm('Replace the text in the box with the sample?')) return;
+      own = false;
       input.value = samples[button.dataset.sample] ?? '';
       delete input.dataset.filename;
       trigger();
@@ -164,6 +173,7 @@ export function wireInput({ samples = {}, run, live = true }) {
     });
   }
   $('#clear')?.addEventListener('click', () => {
+    own = false;
     input.value = '';
     delete input.dataset.filename;
     trigger();
@@ -201,6 +211,7 @@ export function wireInput({ samples = {}, run, live = true }) {
     const text = m[1] === 'sample' ? (Object.hasOwn(samples, value) ? samples[value] : '') : value;
     if (typeof text !== 'string' || text === '') return;
     input.value = text.slice(0, LINK_INPUT_LIMIT);
+    own = false;
     delete input.dataset.filename;
     trigger();
   };

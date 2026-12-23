@@ -94,3 +94,13 @@ test('describes the message type indicator', () => {
 test('rejects empty input', () => {
   assert.throws(() => parseIso8583('   '), /empty/);
 });
+
+test('says so when the digits of a date or time field cannot be one', () => {
+  const notes = (message) => Object.fromEntries(parseIso8583(message, {}).fields.map((f) => [f.num, f.note]));
+  const good = notes(ISO8583_ASCII);
+  assert.deepEqual([good[7], good[12], good[13], good[14]], ['12/15 (MM/DD) 09:30:00', '13:30:00', '12/15 (MM/DD)', '2029-12 (YYMM)']);
+  // Field 7 with month 13, day 45 and 25:61:99.
+  const broken = ISO8583_ASCII.replace('1215093000', '1345256199');
+  assert.notEqual(broken, ISO8583_ASCII);
+  assert.equal(notes(broken)[7], '13/45 (MM/DD) 25:61:99 – not a real date or time');
+});

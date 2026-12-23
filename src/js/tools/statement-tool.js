@@ -4,9 +4,22 @@ import { $, copyText, dataTable, download, figure, h, notice, show, stats, wireI
 
 const PREVIEW_ROWS = 500;
 
+// A broken file can repeat one fault on every line. The first few say what is wrong.
+const SHOWN = 5;
+
+/** A list of messages of one kind, cut short when it is long. */
+function notices(kind, list) {
+  const rest = list.length - SHOWN;
+  return [
+    list.slice(0, SHOWN).map((text) => notice(kind, text)),
+    rest > 0 ? notice(kind, `And ${rest} more message${rest === 1 ? '' : 's'} of this kind.`) : null,
+  ];
+}
+
 /** The outcome of the balance check, set like the closing line of a statement. */
-function verdict(check, currency, mismatchHint) {
-  if (!check) return null;
+function verdict(check, currency, mismatchHint, unchecked) {
+  // No verdict is not the same as a good one, so the reason is said where the verdict would stand.
+  if (!check) return unchecked ? h('p', { class: 'verdict none' }, h('strong', null, 'Balance check not done'), h('span', null, unchecked)) : null;
   const money = (v) => `${v} ${currency ?? ''}`.trim();
   if (check.balanced) {
     // The sum itself, so the reader can see what was compared: opening, then the entries, then closing.
@@ -28,8 +41,10 @@ function verdict(check, currency, mismatchHint) {
 }
 
 /**
- * convert(text) must return { summaries, rows, warnings }, where each summary is
- * { items: [[label, value, 'money'?], ...], check?: { balanced, expected, reported, difference }, currency? }.
+ * convert(text) must return { summaries, rows, warnings, problems, leftOut }, where each summary is
+ * { items: [[label, value, 'money'?], ...], check?: { balanced, expected, reported, difference },
+ * unchecked?: the reason there is no check, currency? }. `problems` name what is missing from the rows
+ * or contradicts itself in the file, and `leftOut` counts the entries that are not in the rows.
  * An item marked 'money' is an amount, and is shown with its thousands set apart.
  * columns: [{ key, label, numeric?, class?, role?, fold? }]. A column marked `fold` is left out of
  * the table on the page when it has the same value on every row; the CSV always has every column.
@@ -48,7 +63,9 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
       } catch (e) {
         return show(notice('error', e.message));
       }
-      const { summaries, rows, warnings } = result;
+      const { summaries, rows, warnings, problems = [], leftOut = 0 } = result;
+      // The buttons say so themselves when entries are missing: the file may be opened long after this page is closed.
+      const what = leftOut > 0 ? 'incomplete CSV' : 'CSV';
       const base = (input.dataset.filename ?? defaultName).replace(/\.[^.]+$/, '');
 
       const downloadButton = h(
@@ -59,9 +76,9 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
           // The byte-order mark makes Excel read the file as UTF-8.
           onclick: () => download(`${base}.csv`, `\uFEFF${csvOf(rows)}`, 'text/csv'),
         },
-        `Download CSV (${rows.length} row${rows.length === 1 ? '' : 's'})`,
+        `Download ${what} (${rows.length} row${rows.length === 1 ? '' : 's'})`,
       );
-      const copyButton = h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(csvOf(rows), e.currentTarget) }, 'Copy CSV');
+      const copyButton = h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(csvOf(rows), e.currentTarget) }, `Copy ${what}`);
 
       const value = (row, c) => String(row[c.key] ?? '');
       const folded = columns.filter((c) => c.fold && rows.length > 0 && rows.every((row) => value(row, c) === value(rows[0], c)));
@@ -73,13 +90,17 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         .map((c) => (above.some((text) => text.includes(value(rows[0], c))) ? c.label.toLowerCase() : `${c.label.toLowerCase()} (${value(rows[0], c)})`));
 
       show(
-        warnings.map((w) => notice('warn', w)),
-        rows.length === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
+        leftOut > 0
+          ? notice('error', `${leftOut} ${leftOut === 1 ? 'entry of this file is' : 'entries of this file are'} not in the CSV. The tool leaves out what it cannot read for certain; it does not guess.`)
+          : null,
+        notices('error', problems),
+        notices('warn', warnings),
+        rows.length === 0 && leftOut === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
         // The download comes first, so it is on screen as soon as the file has been read.
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
         summaries.map((s) => [
           stats(s.items.map(([label, text, kind]) => [label, kind === 'money' ? figure(text) : text])),
-          verdict(s.check, s.currency, mismatchHint),
+          verdict(s.check, s.currency, mismatchHint, s.unchecked),
         ]),
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Entries')) : null,
         same.length
@@ -100,7 +121,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
   });
 }
 
-/** "C 1234.50 EUR" style balance text. */
+/** A balance as text: "-1234.50 EUR" for a debit balance. `credit` is null when the file gives no sign. */
 export function balanceText(credit, amount, currency) {
-  return `${credit ? '' : '-'}${amount} ${currency ?? ''}`.trim();
+  return `${credit === false ? '-' : ''}${amount} ${currency ?? ''}`.trim() + (credit === null ? ' (sign not stated)' : '');
 }

@@ -60,11 +60,15 @@ export const tools = [
       ],
       [
         'What does the balance check do?',
-        'It adds every statement line to the opening balance (field 60F) and compares the result with the closing balance (field 62F). If they differ, a line is missing or could not be read. The converter then shows what the closing balance should be, what the statement says and the difference, instead of producing a quietly incomplete file.',
+        'It adds every statement line to the opening balance (field 60F) and compares the result with the closing balance (field 62F). If they differ, a line is missing or could not be read. The converter then shows what the closing balance should be, what the statement says and the difference, instead of producing a quietly incomplete file. When the check cannot be done, for example because a balance is missing or the two balances are in different currencies, the page says “Balance check not done” and gives the reason.',
+      ],
+      [
+        'What happens when a file is damaged or not written to the standard?',
+        'The converter does not guess. A statement line it cannot read is quoted above the result and left out, and the download button then says that the CSV is incomplete. A date that does not exist, such as 30 February, is copied as the file has it, with a warning. Balances in two different currencies are never compared.',
       ],
       [
         'Can I convert a file with several statements?',
-        'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter.',
+        'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter. Statements that follow each other with nothing in between are kept apart too: each one starts at its own :20: line.',
       ],
     ],
   },
@@ -96,7 +100,11 @@ export const tools = [
       ],
       [
         'How are batch entries handled?',
-        'When one booked entry covers several transactions and each of them carries its own amount, you get one row per transaction. If the individual amounts are missing, the entry is exported as a single row and the converter says so.',
+        'When one booked entry covers several transactions, and their amounts are in the same currency and add up to the booked amount, you get one row per transaction. Otherwise the entry is exported as a single row with the booked amount, and the converter says why.',
+      ],
+      [
+        'What happens when a file is damaged or not written to the standard?',
+        'The converter does not guess. An entry without an amount, or without the mark that says whether the money came in or went out (CdtDbtInd), is named above the result and left out, and the download button then says that the CSV is incomplete. A date that does not exist, such as 30 February, is copied as the file has it, with a warning. Balances in two different currencies are never compared.',
       ],
       [
         'What is the difference between camt.052, camt.053 and camt.054?',
@@ -334,7 +342,7 @@ export const pages = [
     h1: 'About this site',
     description:
       'What Pay File Tools is, who it is for, how the tools work without uploading anything, what they are built on, what they do not do, and who runs the site.',
-    updated: '2026-12-23',
+    updated: '2026-12-24',
   },
   {
     slug: 'updates',
@@ -359,7 +367,7 @@ export const pages = [
     h1: 'Privacy',
     description:
       'These tools process payment messages and bank statements in your browser. Nothing you paste or open is uploaded, stored or logged.',
-    updated: '2026-12-23',
+    updated: '2026-12-24',
   },
   {
     slug: 'terms',
@@ -375,6 +383,19 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    date: '2026-12-24',
+    title: 'Stricter checks in the statement converters',
+    items: [
+      'MT940 to CSV: statements that follow each other in one file with nothing between them are now kept apart. Before, their lines could end up under the account of the last statement.',
+      'MT940 and camt.053 to CSV: balances in two different currencies are no longer compared. The page says “Balance check not done” and gives the reason.',
+      'camt.053 to CSV: an entry without a credit or debit mark, or without an amount, is no longer exported with a guess. It is named above the result and left out, and the download button says that the CSV is incomplete.',
+      'camt.053 to CSV: a batch entry is split into its transactions only when their amounts add up to the booked amount.',
+      'Both converters warn about a date that does not exist, such as 30 February.',
+      'On a phone, the results of the ISO 8583 parser, the SWIFT MT parser and the IBAN validator no longer have to be swiped sideways.',
+      'The sample buttons are named as samples, and a sample no longer replaces text of your own without asking.',
+    ],
+  },
   {
     date: '2026-12-23',
     title: 'The site opens',

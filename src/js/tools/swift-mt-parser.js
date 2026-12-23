@@ -25,7 +25,7 @@ function renderMessage(mt, index, total) {
             { class: 'table-wrap full' },
             h(
               'table',
-              null,
+              { class: 'fields' },
               h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Tag'), h('th', { scope: 'col' }, 'Field'), h('th', { scope: 'col' }, 'Content'), h('th', { scope: 'col' }, 'Meaning'))),
               h(
                 'tbody',

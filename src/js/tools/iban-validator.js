@@ -37,7 +37,7 @@ function many(results) {
       { class: 'table-wrap' },
       h(
         'table',
-        null,
+        { class: 'stack' },
         h('thead', null, h('tr', null, ['IBAN', 'Country', 'Result', 'Problem'].map((c) => h('th', { scope: 'col' }, c)))),
         h(
           'tbody',

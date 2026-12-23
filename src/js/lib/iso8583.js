@@ -1,6 +1,7 @@
 // ISO 8583:1987 message parser with configurable wire encodings.
 import { bytesToAscii, bytesToEbcdic, bytesToHex, cleanHex, hexToBytes, textToBytes } from './hex.js';
 import { countryName, currencyName } from './codes.js';
+import { isMonthDay, isTime } from './dates.js';
 import { parseTlv } from './tlv.js';
 
 // Field definitions: [name, type, length, variable-length prefix digits (0 = fixed)].
@@ -275,6 +276,8 @@ function readBinary(r, byteCount, encoding, what) {
   return r.take(byteCount, what);
 }
 
+const NOT_A_DATE = ' – not a real date or time';
+
 function interpret(num, value) {
   switch (num) {
     case 3: {
@@ -284,16 +287,17 @@ function interpret(num, value) {
       const to = ACCOUNT_TYPES[value.slice(4, 6)] ?? value.slice(4, 6);
       return `${type}; from account: ${from}; to account: ${to}`;
     }
+    // The digits are set out as a date or a time, and the note says so when they cannot be one.
     case 7:
       return /^\d{10}$/.test(value)
-        ? `${value.slice(0, 2)}/${value.slice(2, 4)} (MM/DD) ${value.slice(4, 6)}:${value.slice(6, 8)}:${value.slice(8, 10)}`
+        ? `${value.slice(0, 2)}/${value.slice(2, 4)} (MM/DD) ${value.slice(4, 6)}:${value.slice(6, 8)}:${value.slice(8, 10)}${isMonthDay(value.slice(0, 4)) && isTime(value.slice(4)) ? '' : NOT_A_DATE}`
         : null;
     case 12:
-      return /^\d{6}$/.test(value) ? `${value.slice(0, 2)}:${value.slice(2, 4)}:${value.slice(4, 6)}` : null;
+      return /^\d{6}$/.test(value) ? `${value.slice(0, 2)}:${value.slice(2, 4)}:${value.slice(4, 6)}${isTime(value) ? '' : ' – not a time of day'}` : null;
     case 13: case 15: case 16: case 17:
-      return /^\d{4}$/.test(value) ? `${value.slice(0, 2)}/${value.slice(2, 4)} (MM/DD)` : null;
+      return /^\d{4}$/.test(value) ? `${value.slice(0, 2)}/${value.slice(2, 4)} (MM/DD)${isMonthDay(value) ? '' : NOT_A_DATE}` : null;
     case 14:
-      return /^\d{4}$/.test(value) ? `20${value.slice(0, 2)}-${value.slice(2, 4)} (YYMM)` : null;
+      return /^\d{4}$/.test(value) ? `20${value.slice(0, 2)}-${value.slice(2, 4)} (YYMM)${isMonthDay(`${value.slice(2)}01`) ? '' : NOT_A_DATE}` : null;
     case 19: case 20: case 21: case 68: case 69:
       return countryName(value);
     case 39:

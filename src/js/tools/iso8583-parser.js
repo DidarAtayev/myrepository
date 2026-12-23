@@ -63,7 +63,7 @@ function run(text) {
           { class: 'table-wrap full' },
           h(
             'table',
-            null,
+            { class: 'fields' },
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Field'), h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Value'))),
             h('tbody', null, r.fields.map(fieldRow)),
           ),

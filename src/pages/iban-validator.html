@@ -2,8 +2,8 @@
   <div class="panel-head">
     <label for="input">IBAN, or a list with one per line</label>
     <div class="actions">
-      <button type="button" class="btn" data-sample="one">One IBAN</button>
-      <button type="button" class="btn" data-sample="list">A list</button>
+      <button type="button" class="btn" data-sample="one">Sample IBAN</button>
+      <button type="button" class="btn" data-sample="list">Sample list</button>
       <button type="button" class="btn quiet" id="clear">Clear</button>
     </div>
   </div>
@@ -29,7 +29,7 @@
   <h2>IBAN formats by country</h2>
   <p>In the layout column, <code>n</code> stands for digits, <code>a</code> for capital letters and <code>c</code> for letters or digits; <code>4!n</code> means exactly four digits.</p>
   <div class="table-wrap">
-    <table>
+    <table class="formats">
       <thead><tr><th scope="col">Country</th><th scope="col">Code</th><th scope="col" class="num">Length</th><th scope="col">BBAN layout</th></tr></thead>
       <tbody>
 {{iban-formats}}

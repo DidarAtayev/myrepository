@@ -40,7 +40,7 @@
   <p>The main building blocks are:</p>
   <ul>
     <li><code>Stmt</code> – one statement for one account, with its identifier and creation time.</li>
-    <li><code>Bal</code> – balances; <code>OPBD</code> is the opening booked balance and <code>CLBD</code> the closing booked balance. When a statement has both, the converter checks that the opening balance plus the booked entries equals the closing balance.</li>
+    <li><code>Bal</code> – balances; <code>OPBD</code> is the opening booked balance and <code>CLBD</code> the closing booked balance. When a statement has both, in the same currency, the converter checks that the opening balance plus the booked entries equals the closing balance. When it cannot check, it says why.</li>
     <li><code>Ntry</code> – one booked entry: amount, credit or debit indicator, booking date and value date.</li>
     <li><code>TxDtls</code> – the transaction behind an entry: references, parties, accounts and remittance information.</li>
   </ul>

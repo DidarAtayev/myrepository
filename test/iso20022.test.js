@@ -108,11 +108,119 @@ test('leaves pending entries out of the camt.053 balance check', () => {
   assert.equal(statements[0].check.balanced, true);
 });
 
-test('does not check a camt balance it cannot be sure of', () => {
+test('does not check a camt balance it cannot be sure of, and says why', () => {
+  const outcome = (xml) => {
+    const [st] = parseCamt(xml).statements;
+    return [st.check, st.unchecked];
+  };
+  assert.deepEqual(outcome(CAMT053)[1], undefined);
   // No opening balance at all.
   const noOpening = CAMT053.replace(/<Bal>\s*<Tp><CdOrPrtry><Cd>OPBD[\s\S]*?<\/Bal>/, '');
-  assert.equal(parseCamt(noOpening).statements[0].check, null);
+  assert.deepEqual(outcome(noOpening), [null, 'the file gives no opening booked balance (OPBD)']);
   // An entry in another currency than the balances.
   const foreign = '<Ntry><Amt Ccy="USD">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts></Ntry>';
-  assert.equal(parseCamt(CAMT053.replace('</Stmt>', `${foreign}</Stmt>`)).statements[0].check, null);
+  assert.deepEqual(outcome(CAMT053.replace('</Stmt>', `${foreign}</Stmt>`)), [null, 'an entry is in USD, while the balances are in EUR']);
+  // Balances in two currencies: the same digits must not pass as the same money.
+  const twoCurrencies = CAMT053.replace('<Amt Ccy="EUR">35945.25</Amt>', '<Amt Ccy="USD">35945.25</Amt>');
+  assert.notEqual(twoCurrencies, CAMT053);
+  assert.deepEqual(outcome(twoCurrencies), [null, 'the opening balance is in EUR and the closing balance in USD']);
+  // A balance whose sign the file does not give.
+  const noSign = CAMT053.replace(/(<Bal>[\s\S]*?)<CdtDbtInd>\w+<\/CdtDbtInd>/, '$1');
+  const r = parseCamt(noSign);
+  assert.equal(r.statements[0].balances[0].credit, null);
+  assert.deepEqual([r.statements[0].check, r.statements[0].unchecked], [null, 'a balance has no credit or debit mark (CdtDbtInd)']);
+  assert.match(r.warnings[0], /^The opening booked balance has no credit or debit mark/);
+});
+
+/** The sample statement with its first entry changed by `change`. */
+function withFirstEntry(change) {
+  const from = CAMT053.indexOf('<Ntry>');
+  const to = CAMT053.indexOf('</Ntry>', from);
+  const changed = change(CAMT053.slice(from, to));
+  assert.notEqual(changed, CAMT053.slice(from, to), 'the change must apply');
+  return CAMT053.slice(0, from) + changed + CAMT053.slice(to);
+}
+
+test('never guesses the direction of a camt entry', () => {
+  // The first entry of the sample is money in: 12 500.00 EUR.
+  assert.deepEqual([camtRows(parseCamt(CAMT053).statements)[0].debit_credit, camtRows(parseCamt(CAMT053).statements)[0].amount], ['CRDT', '12500.00']);
+
+  const r = parseCamt(withFirstEntry((e) => e.replace(/<CdtDbtInd>\w+<\/CdtDbtInd>/, '')));
+  const rows = camtRows(r.statements);
+  // It is not turned into money out. It is named and left out.
+  assert.equal(rows.length, 3);
+  assert.ok(rows.every((row) => row.amount !== '-12500.00' && row.amount !== '12500.00'));
+  assert.equal(r.leftOut, 1);
+  assert.equal(r.problems.length, 1);
+  assert.equal(
+    r.problems[0],
+    'Entry 1 (booked 2026-12-15, reference FT26349000123) has no credit or debit mark (CdtDbtInd), so the file does not say whether its 12500.00 EUR came in or went out. It is not in the CSV.',
+  );
+  // The rows that are left do not add up to the closing balance, and the check says by how much.
+  assert.deepEqual([r.statements[0].check.balanced, r.statements[0].check.difference], [false, '12500.00']);
+
+  const odd = parseCamt(withFirstEntry((e) => e.replace(/<CdtDbtInd>\w+<\/CdtDbtInd>/, '<CdtDbtInd>credit</CdtDbtInd>')));
+  assert.match(odd.problems[0], /has the credit or debit mark "credit", which is neither CRDT nor DBIT/);
+  assert.equal(camtRows(odd.statements).length, 3);
+});
+
+test('leaves out a camt entry without an amount it can read', () => {
+  const none = parseCamt(withFirstEntry((e) => e.replace(/<Amt[^>]*>[^<]*<\/Amt>/, '')));
+  assert.equal(camtRows(none.statements).length, 3);
+  assert.ok(camtRows(none.statements).every((row) => /^-?\d+\.\d+$/.test(row.amount)));
+  assert.match(none.problems[0], /^Entry 1 \(booked 2026-12-15, reference FT26349000123\) has no amount \(Amt\)\. It is not in the CSV\.$/);
+  assert.equal(none.leftOut, 1);
+
+  for (const text of ['12,500.00', '-12500.00', 'abc', '1.234567']) {
+    const bad = parseCamt(withFirstEntry((e) => e.replace(/(<Amt[^>]*>)[^<]*/, `$1${text}`)));
+    assert.match(bad.problems[0], /which is not a plain number/, text);
+    assert.equal(camtRows(bad.statements).length, 3, text);
+  }
+});
+
+test('says so when a date in a camt statement is not a real day', () => {
+  const r = parseCamt(withFirstEntry((e) => e.replace(/(<BookgDt>\s*<Dt>)[^<]+/, '$12026-02-30')));
+  assert.equal(camtRows(r.statements)[0].booking_date, '2026-02-30');
+  assert.equal(r.warnings.length, 1);
+  assert.equal(r.warnings[0], 'The booking date 2026-02-30 of entry 1 (reference FT26349000123) is not a real calendar date. The CSV has it as the file does.');
+  assert.deepEqual([r.problems, r.leftOut], [[], 0]);
+  assert.equal(r.statements[0].check.balanced, true);
+});
+
+test('splits a camt batch only when its parts say the same as the booking', () => {
+  const batch = (parts, booked = '30.00') => `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"><BkToCstmrStmt><Stmt><Id>1</Id>
+    <Acct><Id><Othr><Id>12345</Id></Othr></Id></Acct>
+    <Ntry><Amt Ccy="USD">${booked}</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts><BookgDt><Dt>2026-12-01</Dt></BookgDt><AddtlNtryInf>Collections</AddtlNtryInf>
+      <NtryDtls>${parts.map(([amount, name, extra = '']) => `<TxDtls>${amount}${extra}<RltdPties><Dbtr><Pty><Nm>${name}</Nm></Pty></Dbtr></RltdPties></TxDtls>`).join('')}</NtryDtls></Ntry>
+  </Stmt></BkToCstmrStmt></Document>`;
+  const rowsOf = (xml) => camtRows(parseCamt(xml).statements).map((row) => [row.amount, row.currency, row.counterparty]);
+  const usd = (amount) => `<Amt Ccy="USD">${amount}</Amt>`;
+
+  assert.deepEqual(rowsOf(batch([[usd('10.00'), 'A'], [usd('20.00'), 'B']])), [['10.00', 'USD', 'A'], ['20.00', 'USD', 'B']]);
+
+  // Parts that do not add up, are in another currency or go the other way would make rows that
+  // disagree with the booking. The booking is exported as it stands, and names no single counterparty.
+  const cases = [
+    [batch([[usd('10.00'), 'A'], [usd('25.00'), 'B']]), /whose amounts do not add up to the booked amount/],
+    [batch([['<Amt Ccy="EUR">10.00</Amt>', 'A'], ['<Amt Ccy="EUR">20.00</Amt>', 'B']]), /with amounts in another currency than the booking/],
+    [batch([[usd('10.00'), 'A', '<CdtDbtInd>DBIT</CdtDbtInd>'], [usd('20.00'), 'B']]), /that go in different directions/],
+    [batch([['', 'A'], ['', 'B']]), /without individual amounts/],
+  ];
+  for (const [xml, why] of cases) {
+    const r = parseCamt(xml);
+    assert.deepEqual(rowsOf(xml), [['30.00', 'USD', '']], String(why));
+    assert.equal(camtRows(r.statements)[0].description, 'Collections | Batch of 2 transactions');
+    assert.match(r.warnings[0], why);
+    assert.match(r.warnings[0], /^Entry 1 \(booked 2026-12-01\) is a batch of 2 transactions .* It is exported as one row with the booked amount\.$/);
+  }
+});
+
+test('does not call a statement balanced when entries are missing from the sum', () => {
+  // Two entries that cancel out lose their direction: what is left still adds up to the closing balance.
+  const pair = (mark) => `<Ntry><Amt Ccy="EUR">50.00</Amt>${mark}<Sts><Cd>BOOK</Cd></Sts></Ntry>`;
+  const whole = CAMT053.replace('</Stmt>', `${pair('<CdtDbtInd>CRDT</CdtDbtInd>')}${pair('<CdtDbtInd>DBIT</CdtDbtInd>')}</Stmt>`);
+  assert.equal(parseCamt(whole).statements[0].check.balanced, true);
+  const r = parseCamt(CAMT053.replace('</Stmt>', `${pair('')}${pair('')}</Stmt>`));
+  assert.equal(r.leftOut, 2);
+  assert.deepEqual([r.statements[0].check, r.statements[0].unchecked], [null, '2 entries are not in the CSV']);
 });

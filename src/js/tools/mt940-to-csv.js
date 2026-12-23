@@ -22,9 +22,11 @@ setupStatementTool({
   defaultName: 'statement',
   mismatchHint: 'A statement line may be missing or unreadable, or the file was cut off. Compare the :61: lines and the closing balance in :62F: with the bank’s original.',
   convert(text) {
-    const { statements, warnings } = parseStatements(text);
+    const { statements, warnings, problems, leftOut } = parseStatements(text);
     return {
       warnings,
+      problems,
+      leftOut,
       rows: statementRows(statements),
       summaries: statements.map((st) => ({
         items: [
@@ -33,10 +35,10 @@ setupStatementTool({
           ['Opening balance', st.opening ? balanceText(st.opening.credit, st.opening.amount, st.opening.currency) : '–', 'money'],
           ['Closing balance', st.closing ? balanceText(st.closing.credit, st.closing.amount, st.closing.currency) : '–', 'money'],
           ['Entries', st.transactions.length],
-          ...(st.check ? [] : [['Balance check', 'not possible']]),
         ],
         check: st.check,
-        currency: st.closing?.currency,
+        unchecked: st.unchecked,
+        currency: st.currency,
       })),
     };
   },

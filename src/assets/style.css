@@ -242,6 +242,8 @@ input[type='number'] { width: 5.5em; }
 .verdict strong { font-weight: 500; text-transform: uppercase; }
 .verdict strong + span { margin-left: 14px; color: var(--muted); }
 .verdict.ok strong::before { content: '✓'; margin-right: 8px; }
+.verdict.none strong { color: var(--warn); }
+.verdict.none strong::before { content: '–'; margin-right: 8px; }
 .verdict.bad { margin: 4px 0 12px; padding: 12px 14px; border: 1px solid var(--err); background: var(--err-bg); color: var(--err); }
 .verdict.bad strong { font-weight: 600; }
 .verdict.bad strong + span { color: inherit; }
@@ -251,7 +253,7 @@ input[type='number'] { width: 5.5em; }
 .table-wrap { overflow: auto; max-height: 560px; }
 .table-wrap.full { max-height: none; }
 td.fname { min-width: 15rem; }
-/* The decoded value next to a field name keeps a readable width; on a phone the table scrolls sideways. */
+/* The decoded value next to a field name keeps a readable width. On a phone the row is stacked instead: see table.fields below. */
 td.fname + td { min-width: 16rem; }
 /* Free-text columns keep a readable width; the table scrolls sideways instead of squeezing them. */
 td.wide, th.wide { min-width: 24rem; }
@@ -370,6 +372,9 @@ details.tree-fold > summary::marker { color: var(--muted); }
   .stack tbody tr:last-child, .bits tbody tr:last-child { border-bottom: 0; }
   .stack td { display: block; padding: 0; border: 0; white-space: normal; }
   .stack td + td { margin-top: 6px; }
+  .stack td:empty { display: none; }
+  /* Stacked rows run down the page; a box that scrolls inside the page would hide most of them. */
+  .table-wrap:has(> table.stack) { max-height: none; }
   .stack td:first-child { font-weight: 600; }
   .stack td[data-label]::before { content: attr(data-label); display: block; font-family: var(--sans); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
   /* A bit: its number, its hex weight and its name on one line, the rule below. */
@@ -377,6 +382,19 @@ details.tree-fold > summary::marker { color: var(--muted); }
   .bits td, .bits td:first-child, .bits td:nth-child(2), .bits td:nth-child(3) { display: block; width: auto; min-width: 0; padding: 0; border: 0; white-space: normal; }
   .bits td:first-child::before { content: 'bit '; font-size: 0.75rem; color: var(--muted); }
   .bits td:nth-child(4) { grid-column: 1 / -1; color: var(--text2); }
+
+  /* The IBAN layouts of all countries: a long layout wraps instead of widening the table. */
+  .formats td.mono { overflow-wrap: anywhere; }
+
+  /* Decoded fields of a message: the tag and the name on one line, what the field holds under them at
+     full width. Nothing has to be swiped sideways to be read. */
+  table.fields, table.fields > tbody { display: block; }
+  table.fields > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  table.fields > tbody > tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; align-items: baseline; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  table.fields > tbody > tr:last-child { border-bottom: 0; }
+  table.fields > tbody > tr > td { display: block; min-width: 0; padding: 0; border: 0; }
+  table.fields > tbody > tr > td:nth-child(n + 3) { grid-column: 1 / -1; }
+  table.fields > tbody > tr > td:empty { display: none; }
 
   /* Statement entries: one block per entry, with the date and the amount on its first line. */
   table.entries, .entries tbody { display: block; }
