@@ -1,7 +1,7 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
 import { groupDigits } from '../lib/money.js';
-import { decodeText } from '../lib/text.js';
+import { decodeText, ENCODINGS, readingOf } from '../lib/text.js';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -116,11 +116,6 @@ export async function copyText(text, button) {
   setTimeout(() => (button.textContent = original), 1400);
 }
 
-// Files are decoded here rather than by the browser, which would assume UTF-8.
-async function readFile(file) {
-  return decodeText(new Uint8Array(await file.arrayBuffer())).text;
-}
-
 /**
  * Wires the standard tool controls:
  *  #input (textarea), [data-sample] buttons, #clear, optional #file (file input).
@@ -147,12 +142,38 @@ export function wireInput({ samples = {}, run, live = true }) {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     output.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   };
+  // An opened file is decoded here rather than by the browser, which would assume UTF-8. Its bytes
+  // are kept so that it can be read again in another encoding, and a line under the box says how it
+  // was read. Both go as soon as the text in the box is no longer that file.
+  let opened = null;
+  const encoding = h('select', { id: 'encoding' }, h('option', { value: '' }, 'As the file says'), ENCODINGS.map(([label, name]) => h('option', { value: label }, name)));
+  const reading = h('span');
+  const encodingLine = h('p', { class: 'hint reading' }, reading, ' ', h('label', null, 'Read it as ', encoding));
+  encodingLine.hidden = true;
+  input.after(encodingLine);
+  const fill = () => {
+    const result = decodeText(opened.bytes, encoding.value || null);
+    input.value = result.text;
+    input.dataset.filename = opened.name;
+    own = true;
+    reading.textContent = readingOf(opened.name, result);
+    encodingLine.classList.toggle('unsure', result.how === 'assumed' || result.damaged);
+    encodingLine.hidden = false;
+    trigger();
+  };
+  const forget = () => {
+    opened = null;
+    encodingLine.hidden = true;
+  };
+  encoding.addEventListener('change', () => {
+    if (opened) fill();
+  });
   const load = async (file) => {
     if (!file) return;
-    input.value = await readFile(file);
-    input.dataset.filename = file.name;
-    own = true;
-    trigger();
+    opened = { bytes: new Uint8Array(await file.arrayBuffer()), name: file.name };
+    // Each file is first read by what it says itself: the choice made for the last one is not carried over.
+    encoding.value = '';
+    fill();
     reveal();
   };
 
@@ -161,11 +182,13 @@ export function wireInput({ samples = {}, run, live = true }) {
   let own = false;
   input.addEventListener('input', () => {
     own = input.value.trim() !== '';
+    forget();
   });
   for (const button of document.querySelectorAll('[data-sample]')) {
     button.addEventListener('click', () => {
       if (own && !window.confirm('Replace the text in the box with the sample?')) return;
       own = false;
+      forget();
       input.value = samples[button.dataset.sample] ?? '';
       delete input.dataset.filename;
       trigger();
@@ -174,6 +197,7 @@ export function wireInput({ samples = {}, run, live = true }) {
   }
   $('#clear')?.addEventListener('click', () => {
     own = false;
+    forget();
     input.value = '';
     delete input.dataset.filename;
     trigger();
@@ -212,6 +236,7 @@ export function wireInput({ samples = {}, run, live = true }) {
     if (typeof text !== 'string' || text === '') return;
     input.value = text.slice(0, LINK_INPUT_LIMIT);
     own = false;
+    forget();
     delete input.dataset.filename;
     trigger();
   };
@@ -223,6 +248,34 @@ export function wireInput({ samples = {}, run, live = true }) {
     control.addEventListener('change', trigger);
   }
   return { input, trigger };
+}
+
+/** What a card tool says above a result in which card data is masked. */
+export const MASKED_NOTE =
+  'Card data is masked: a card number keeps its first six and last four digits, and track data beyond the expiry date and service code, cardholder names and PIN data are hidden. Fields and data objects whose content only a network or an issuer defines are shown as they are.';
+
+/**
+ * The "Mask card data" switch of a card tool (#mask). While it is on, the text in the input box is
+ * there but not drawn, and a line under the box says how much it holds. Returns a function that
+ * brings box and line up to date and says whether the switch is on; a tool calls it on every run.
+ */
+export function maskSwitch() {
+  const box = $('#mask');
+  const input = $('#input');
+  const note = h('p', { class: 'hint' });
+  input.after(note);
+  const sync = () => {
+    const on = box.checked;
+    const n = input.value.length;
+    input.classList.toggle('concealed', on);
+    note.hidden = !on;
+    note.textContent = `The text in the box is hidden while “Mask card data” is on. It holds ${n} character${n === 1 ? '' : 's'}.`;
+    return on;
+  };
+  box.addEventListener('change', sync);
+  input.addEventListener('input', sync);
+  sync();
+  return sync;
 }
 
 /** Replaces the content of the output panel. */

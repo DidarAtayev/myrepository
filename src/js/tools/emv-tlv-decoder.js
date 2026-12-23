@@ -1,10 +1,14 @@
+import { cardNumbers } from '../lib/card-mask.js';
 import { hexToBytes } from '../lib/hex.js';
 import { flattenTlv, parseTlv } from '../lib/tlv.js';
 import { TLV_AUTH, TLV_FCI } from '../samples.js';
 import { tlvTree } from './tlv-view.js';
-import { notice, show, stats, wireInput } from './ui.js';
+import { h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
+
+const masking = maskSwitch();
 
 function run(text) {
+  const masked = masking();
   if (text.trim() === '') return show();
   let bytes;
   try {
@@ -25,7 +29,8 @@ function run(text) {
           ['Templates', all.filter((n) => n.constructed).length],
         ])
       : null,
-    nodes.length ? tlvTree(nodes) : null,
+    nodes.length && masked ? h('p', { class: 'hint' }, MASKED_NOTE) : null,
+    nodes.length ? tlvTree(nodes, masked ? { pans: cardNumbers({ nodes: all }) } : null) : null,
   );
 }
 

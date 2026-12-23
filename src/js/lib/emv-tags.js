@@ -328,8 +328,13 @@ function decodeDol(bytes) {
 // Bulletins 113 (SDA selected), 185 (biometric verification) and 243 (XDA).
 const TVR_SINCE_44 = new Set(['1.2', '1.1', '2.2', '2.1', '3.2', '3.1', '4.3', '4.2', '4.1', '5.3', '5.2']);
 
-// Contactless Kernel 2 (EMV Contactless Book C-2) gives the low four bits of byte 5 to its relay
-// resistance protocol: two flags, and a two-bit status.
+// Contactless Kernel 2 reads a TVR differently from a contact chip terminal in three ways. This is the
+// table of EMV Contactless Book C-2, version 2.10 (March 2021), Annex A.1.170.
+// 1. In bytes 1 to 4 it reserves these bits, most of which EMV 4.4 has given a meaning for contact chip.
+const KERNEL2_RESERVED = [0x03, 0x07, 0x03, 0x07];
+// 2. It keeps the narrower name that byte 3 bit 3 had before EMV 4.4.
+const KERNEL2_ONLINE_PIN = 'Online PIN entered';
+// 3. It gives the low four bits of byte 5 to its relay resistance protocol: two flags, and a two-bit status.
 const KERNEL2_THRESHOLD = 'Relay resistance threshold exceeded';
 const KERNEL2_TIME_LIMITS = 'Relay resistance time limits exceeded';
 const KERNEL2_STATUS = [
@@ -339,10 +344,13 @@ const KERNEL2_STATUS = [
   'Relay resistance status: reserved value',
 ];
 
+const RESERVED = 'Reserved for future use';
+const lower = (text) => text[0].toLowerCase() + text.slice(1);
+
 /** The ways to read a TVR that tvrBits() knows. */
 export const TVR_PROFILES = {
-  contact: 'Contact chip (EMV 4.4, Book 3)',
-  kernel2: 'Contactless, Kernel 2 (Mastercard)',
+  contact: 'Contact chip · EMV 4.4, Book 3',
+  kernel2: 'Contactless · Kernel 2, Book C-2 v2.10',
 };
 
 /** What the two-bit status in byte 5 of a Kernel 2 TVR says. Unlike a flag it has a meaning at 00 too. */
@@ -363,7 +371,6 @@ function tvrLowBits(value, profile) {
     return out;
   }
   // Both readings, for a TVR whose origin is not known.
-  const lower = (text) => text[0].toLowerCase() + text.slice(1);
   if (b4) out.push({ bit: 4, label: `${KERNEL2_THRESHOLD} (contactless Kernel 2)` });
   if (b3) out.push({ bit: 3, label: `CA ECC key missing (contact chip) or ${lower(KERNEL2_TIME_LIMITS)} (contactless Kernel 2)` });
   if (status === 2) out.push({ bit: 2, label: `ECC key recovery failed (contact chip) or ${lower(KERNEL2_STATUS[2])} (contactless Kernel 2)` });
@@ -374,22 +381,73 @@ function tvrLowBits(value, profile) {
 
 /**
  * The bits set in a TVR (tag 95) or in an action code, which has the same layout.
- * profile 'contact' reads every bit as EMV 4.4 Book 3 does. 'kernel2' reads the low four bits of
- * byte 5 as Contactless Kernel 2 does. 'any', the default, gives both readings of those four bits,
- * for data whose origin is not known.
+ * profile 'contact' reads every bit as EMV 4.4 Book 3 does, and 'kernel2' as Contactless Kernel 2 does.
+ * 'any', the default, is for data whose origin is not known: where the two differ it gives both readings.
  * Returns [{ byte, bit, label, since44? }]. bit is a number, or '2–1' for the two-bit status of Kernel 2.
  */
 export function tvrBits(bytes, profile = 'any') {
   const out = [];
   for (let i = 0; i < bytes.length; i++) {
     for (let bit = 8; bit >= 1; bit--) {
-      if (!(bytes[i] & (1 << (bit - 1)))) continue;
+      const mask = 1 << (bit - 1);
+      if (!(bytes[i] & mask)) continue;
       if (i === 4 && bit <= 4 && profile !== 'contact') continue;
-      const entry = { byte: i + 1, bit, label: BITS.TVR[i]?.[8 - bit] ?? 'Reserved for future use' };
-      if (TVR_SINCE_44.has(`${i + 1}.${bit}`)) entry.since44 = true;
+      const contact = BITS.TVR[i]?.[8 - bit] ?? RESERVED;
+      const reservedInKernel2 = Boolean(KERNEL2_RESERVED[i] & mask);
+      const onlinePin = i === 2 && bit === 3;
+      const entry = { byte: i + 1, bit, label: contact };
+      if (profile === 'kernel2') {
+        if (reservedInKernel2) entry.label = RESERVED;
+        if (onlinePin) entry.label = KERNEL2_ONLINE_PIN;
+      } else {
+        if (TVR_SINCE_44.has(`${i + 1}.${bit}`)) entry.since44 = true;
+        if (profile === 'any' && onlinePin) entry.label = `${contact} (contact chip) or ${lower(KERNEL2_ONLINE_PIN)} (contactless Kernel 2)`;
+        if (profile === 'any' && reservedInKernel2 && contact !== RESERVED) entry.label = `${contact} (contact chip; reserved in contactless Kernel 2)`;
+      }
       out.push(entry);
     }
     if (i === 4 && profile !== 'contact') out.push(...tvrLowBits(bytes[i], profile).map((entry) => ({ byte: 5, ...entry })));
+  }
+  return out;
+}
+
+const place = (i, bit) => `byte ${i + 1} bit ${bit}`;
+
+/** The set bits of a TVR among those that the masks, one per byte, pick out, as "byte 1 bit 2, byte 4 bit 3". */
+function placesOf(bytes, masks) {
+  const out = [];
+  for (let i = 0; i < 5; i++) {
+    for (let bit = 8; bit >= 1; bit--) {
+      if (bytes[i] & (masks[i] ?? 0) & (1 << (bit - 1))) out.push(place(i, bit));
+    }
+  }
+  return out.join(', ');
+}
+
+/**
+ * What does not fit together in a five-byte TVR that is read as 'contact' or as 'kernel2'. Each remark is a
+ * sentence for the reader, and none of them changes how the bits are decoded. Returns [] for any other
+ * profile and for any other length. Not for action codes: they are masks, and describe no transaction.
+ */
+export function tvrWarnings(bytes, profile) {
+  const out = [];
+  if (bytes.length !== 5) return out;
+  if (profile === 'kernel2') {
+    const reserved = placesOf(bytes, KERNEL2_RESERVED);
+    if (reserved) out.push(`Kernel 2 reserves a bit that is set here (${reserved}). A contact chip terminal can set it, so check which kind of transaction this TVR comes from.`);
+    const status = bytes[4] & 0x03;
+    if (status === 0) out.push('Bits 2–1 of byte 5 are 00, "relay resistance protocol not supported". Book C-2 version 2.10 defines this value but does not use it, so check that this TVR comes from Kernel 2 and at which step it was recorded.');
+    if (status === 3) out.push('Bits 2–1 of byte 5 are 11, a value that Kernel 2 reserves.');
+  }
+  if (profile === 'contact') {
+    const unused = placesOf(bytes, [0, 0x04, 0, 0, 0x09]);
+    if (unused) out.push(`A bit that the contact chip specification does not use is set (${unused}). Check which kind of transaction this TVR comes from.`);
+    const failures = [];
+    if (bytes[4] & 0x04) failures.push('CA ECC key missing');
+    if (bytes[4] & 0x02) failures.push('ECC key recovery failed');
+    if (bytes[3] & 0x01) failures.push('XDA signature verification failed');
+    if (failures.length > 0 && !(bytes[0] & 0x01)) out.push(`An XDA failure is reported (${failures.join(', ')}) but "XDA selected" (byte 1 bit 1) is not set. Book 3 has the terminal set "XDA selected" whenever it uses XDA, so check the profile and the trace.`);
+    if (failures.length > 1) out.push(`More than one XDA failure is reported (${failures.join(', ')}). Book 3 allows only one of the three at a time, so check the trace.`);
   }
   return out;
 }

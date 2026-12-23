@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hexToBytes } from '../src/js/lib/hex.js';
 import { flattenTlv, parseTlv } from '../src/js/lib/tlv.js';
-import { describeTag, tvrBits } from '../src/js/lib/emv-tags.js';
+import { describeTag, tvrBits, tvrWarnings } from '../src/js/lib/emv-tags.js';
 import { TLV_AUTH, TLV_FCI } from '../src/js/samples.js';
 
 const byTag = (hex) => {
@@ -32,8 +32,9 @@ test('parses nested templates', () => {
 
 test('decodes TVR, AIP, CID and CVM results', () => {
   const tags = byTag(TLV_AUTH);
+  // The origin of a pasted data object is not known, so a bit that the two specifications name differently gets both names.
   assert.deepEqual(describeTag(tags['95']).bits.map((b) => b.label), [
-    'Online CVM captured',
+    'Online CVM captured (contact chip) or online PIN entered (contactless Kernel 2)',
     'Transaction exceeds floor limit',
   ]);
   assert.deepEqual(describeTag(tags['82']).bits.map((b) => b.label), [
@@ -111,6 +112,55 @@ test('reads the low bits of TVR byte 5 as Contactless Kernel 2 does', () => {
   // Status 00, "not supported", sets no bit; the high half of the byte is read as in Book 3.
   assert.deepEqual(labels('0000000040', 'kernel2'), ['5.7 Issuer authentication failed']);
   assert.deepEqual(labels('0000000003', 'kernel2'), ['5.2–1 Relay resistance status: reserved value']);
+});
+
+test('reads bytes 1 to 4 of a TVR as Contactless Kernel 2 version 2.10 does', () => {
+  const kernel2 = tvrBits(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xf0]), 'kernel2');
+  const reserved = kernel2.filter((b) => b.label === 'Reserved for future use').map((b) => `${b.byte}.${b.bit}`);
+  // Ten bits are reserved, nine of which EMV 4.4 has given to SDA and XDA selection, biometrics and the XDA signature.
+  assert.deepEqual(reserved, ['1.2', '1.1', '2.3', '2.2', '2.1', '3.2', '3.1', '4.3', '4.2', '4.1']);
+  const at = (byte, bit) => kernel2.find((b) => b.byte === byte && b.bit === bit);
+  assert.equal(at(3, 3).label, 'Online PIN entered');
+  assert.equal(at(4, 8).label, 'Transaction exceeds floor limit');
+  // "New in 4.4" is a remark about Book 3 and has no place in a Kernel 2 reading.
+  assert.equal(kernel2.some((b) => b.since44), false);
+});
+
+test('names both readings wherever the two specifications differ, when the origin is not known', () => {
+  const labels = (hex) => tvrBits(hexToBytes(hex)).map((b) => b.label);
+  assert.deepEqual(labels('0000040000'), ['Online CVM captured (contact chip) or online PIN entered (contactless Kernel 2)']);
+  assert.deepEqual(labels('0100000000'), ['XDA selected (contact chip; reserved in contactless Kernel 2)']);
+  assert.deepEqual(labels('0000000100'), ['XDA signature verification failed (contact chip; reserved in contactless Kernel 2)']);
+  // Reserved in both, and the same in both.
+  assert.deepEqual(labels('0004000000'), ['Reserved for future use']);
+  assert.deepEqual(labels('0000008000'), ['Transaction exceeds floor limit']);
+  // An action code is read the same way.
+  const { nodes } = parseTlv(hexToBytes('9F0E050200000000'));
+  assert.deepEqual(describeTag(nodes[0]).bits.map((b) => b.label), ['SDA selected (contact chip; reserved in contactless Kernel 2)']);
+});
+
+test('remarks on a TVR that does not fit the reading it is given', () => {
+  const remarks = (hex, profile) => tvrWarnings(hexToBytes(hex), profile);
+  // Contact chip: an XDA failure needs "XDA selected", and Book 3 allows one failure bit at a time.
+  assert.deepEqual(remarks('0000008000', 'contact'), []);
+  assert.deepEqual(remarks('0100008002', 'contact'), []);
+  assert.equal(remarks('0000008002', 'contact').length, 1);
+  assert.match(remarks('0000008002', 'contact')[0], /ECC key recovery failed\) but "XDA selected" \(byte 1 bit 1\) is not set/);
+  assert.match(remarks('0100008006', 'contact')[0], /More than one XDA failure is reported \(CA ECC key missing, ECC key recovery failed\)/);
+  assert.equal(remarks('0000008006', 'contact').length, 2);
+  assert.match(remarks('0004000009', 'contact')[0], /does not use is set \(byte 2 bit 3, byte 5 bit 4, byte 5 bit 1\)/);
+  // Kernel 2: the reserved bits, and the two values of the status that a transaction should not show.
+  assert.deepEqual(remarks('0000008002', 'kernel2'), []);
+  assert.deepEqual(remarks('0000008001', 'kernel2'), []);
+  assert.deepEqual(remarks('000000800A', 'kernel2'), []);
+  assert.match(remarks('0000008000', 'kernel2')[0], /are 00, "relay resistance protocol not supported"/);
+  assert.match(remarks('0000008003', 'kernel2')[0], /are 11, a value that Kernel 2 reserves/);
+  assert.match(remarks('0100040102', 'kernel2')[0], /reserves a bit that is set here \(byte 1 bit 1, byte 4 bit 1\)/);
+  assert.equal(remarks('0100008002', 'kernel2').length, 1);
+  // Nothing is said about a value of another length, or when the origin is not known: an action code is a mask.
+  assert.deepEqual(remarks('00000080', 'contact'), []);
+  assert.deepEqual(remarks('0000008006', 'any'), []);
+  assert.deepEqual(remarks('0000008006'), []);
 });
 
 test('names both readings of TVR byte 5 when the origin of the data is not known', () => {

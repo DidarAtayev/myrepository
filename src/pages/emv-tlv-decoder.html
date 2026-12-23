@@ -8,7 +8,10 @@
     </div>
   </div>
   <textarea id="input" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="9F2608 1A2B3C4D5E6F7081 9F2701 80 9505 0000048000 …"></textarea>
-  <p class="hint">Spaces, line breaks and <code>0x</code> prefixes are ignored.</p>
+  <div class="options">
+    <label><input type="checkbox" id="mask"> Mask card data</label>
+  </div>
+  <p class="hint">Spaces, line breaks and <code>0x</code> prefixes are ignored. Use test data where you can. Before you show a real message to someone else, tick “Mask card data”: the text in the box is hidden, and card numbers, track data, cardholder names and PIN data are masked in the result.</p>
 </div>
 <div class="panel output" id="output" aria-live="polite"></div>
 

@@ -1,14 +1,23 @@
+import { cardNumbers, maskField, maskNumbersIn } from '../lib/card-mask.js';
 import { parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { flattenTlv } from '../lib/tlv.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_EMV } from '../samples.js';
 import { tlvTree } from './tlv-view.js';
-import { $, h, notice, show, stats, wireInput } from './ui.js';
+import { $, h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
 
 const presetSelect = $('#preset');
 for (const [key, preset] of Object.entries(PRESETS)) presetSelect.append(h('option', { value: key }, preset.label));
 
 const TYPE_LABEL = { n: 'numeric', an: 'text', ans: 'text', z: 'track', b: 'binary', xn: 'signed amount' };
 
-function fieldRow(f) {
+// hide is null, or { pans } while card data is masked: the card numbers that the message states.
+function fieldRow(f, hide) {
+  let value = f.value;
+  if (hide) {
+    // The chip data is listed below one data object at a time, each masked by its own rule. The bytes
+    // in one piece would show the cardholder name and the track data again.
+    value = f.tlv ? `${f.value.length / 2} bytes, listed below one data object at a time` : (maskField(f.num, f.value) ?? maskNumbersIn(f.value, hide.pans));
+  }
   return h(
     'tr',
     null,
@@ -17,15 +26,18 @@ function fieldRow(f) {
     h(
       'td',
       { class: 'mono' },
-      h('pre', null, f.value),
+      h('pre', null, value),
       f.note ? h('div', { class: 'sub' }, f.note) : null,
-      f.tlv ? tlvTree(f.tlv.nodes) : null,
+      f.tlv ? tlvTree(f.tlv.nodes, hide) : null,
       f.tlv?.error ? notice('warn', `EMV data is incomplete at offset ${f.tlv.error.offset}: ${f.tlv.error.message}`) : null,
     ),
   );
 }
 
+const masking = maskSwitch();
+
 function run(text) {
+  const masked = masking();
   if (text.trim() === '') return show();
   let r;
   try {
@@ -38,6 +50,7 @@ function run(text) {
     return show(notice('error', e.message));
   }
 
+  const hide = masked ? { pans: cardNumbers({ fields: r.fields, nodes: r.fields.flatMap((f) => (f.tlv ? flattenTlv(f.tlv.nodes) : [])) }) } : null;
   const how = `${PRESETS[r.preset].label}; input read as ${r.inputMode === 'hex' ? 'a hex dump' : 'plain text'}`;
   show(
     r.error
@@ -57,6 +70,7 @@ function run(text) {
     r.mtiInfo ? h('p', { class: 'hint' }, r.mtiInfo) : null,
     h('p', { class: 'hint' }, `${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${how}.`),
     r.headerHex ? h('p', { class: 'hint' }, `Skipped header: ${r.headerHex}`) : null,
+    hide && r.fields.length ? h('p', { class: 'hint' }, MASKED_NOTE) : null,
     r.fields.length
       ? h(
           'div',
@@ -65,7 +79,7 @@ function run(text) {
             'table',
             { class: 'fields' },
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Field'), h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Value'))),
-            h('tbody', null, r.fields.map(fieldRow)),
+            h('tbody', null, r.fields.map((f) => fieldRow(f, hide))),
           ),
         )
       : null,

@@ -5,6 +5,7 @@
         <button type="button" class="btn" data-tvr="0000008000">0000008000</button>
         <button type="button" class="btn" data-tvr="8000048000">8000048000</button>
         <button type="button" class="btn" data-tvr="0400808040">0400808040</button>
+        <button type="button" class="btn" data-tvr="0100008002">0100008002</button>
         <button type="button" class="btn" data-tvr="0000008002">0000008002</button>
       </div>
     </div>
@@ -12,135 +13,145 @@
       <input type="text" id="tvr" value="8000048000" maxlength="40" spellcheck="false" autocomplete="off" autocapitalize="characters" aria-describedby="tvr-hint">
       <label for="tvr-profile">Read as
         <select id="tvr-profile">
-          <option value="contact">Contact chip (EMV 4.4, Book 3)</option>
-          <option value="kernel2">Contactless, Kernel 2 (Mastercard)</option>
+          <option value="contact">Contact chip · EMV 4.4, Book 3</option>
+          <option value="kernel2">Contactless · Kernel 2, Book C-2 v2.10</option>
         </select>
       </label>
     </div>
-    <p class="hint" id="tvr-hint">Ten hex digits. Spaces are ignored. The value is decoded on your device and is not sent anywhere. The two readings differ only in the last four bits of byte 5.</p>
+    <p class="hint" id="tvr-hint">Ten hex digits. Spaces are ignored. The value is decoded on your device and is not sent anywhere. The two readings differ in all five bytes, so choose the one that fits the transaction.</p>
     <div class="out" id="tvr-out" aria-live="polite"></div>
     <noscript><p class="hint">This decoder needs JavaScript. The tables below list every bit.</p></noscript>
   </div>
 
-  <p>Every bit of tag <code>95</code> stands for one condition: the card’s certificate did not verify, the application has expired, the PIN was bypassed, the amount is over the floor limit. The value starts as <code>0000000000</code>, and bits are switched on as the transaction goes through its steps. You meet the TVR in the chip data of an authorisation request (field 55 of an ISO 8583 message), on receipts and in terminal logs.</p>
+  <p>During a chip transaction the terminal keeps five bytes of notes, the <strong>Terminal Verification Results</strong> (TVR), tag <code>95</code>. Each bit records one thing: a check that did not succeed, a method the terminal chose, a limit that was reached, data that was captured. The value starts as <code>0000000000</code> and bits are switched on as the transaction goes through its steps.</p>
+  <p>A TVR other than zero can be entirely normal, and a TVR of zero does not prove that every check ran. Before you read one, find out three things: whether the transaction was contact or contactless, which kernel ran it, and at which step the value was recorded.</p>
+  <p class="jump">On this page: <a href="#byte-1">byte 1</a> · <a href="#byte-2">byte 2</a> · <a href="#byte-3">byte 3</a> · <a href="#byte-4">byte 4</a> · <a href="#byte-5">byte 5</a> · <a href="#kernel-2">Kernel 2</a> · <a href="#values">values to try</a> · <a href="#decision">the decision</a> · <a href="#next">what to check next</a></p>
 
   <h2>How to read the five bytes</h2>
-  <p>Each byte belongs mainly to one stage of the transaction:</p>
-  <div class="table-wrap full" tabindex="0" role="region" aria-label="What each byte of the TVR covers">
+  <p>Split <code>8000048000</code> into <code>80 00 04 80 00</code>. In each byte the leftmost bit is bit 8 (hex <code>80</code>) and the rightmost is bit 1 (hex <code>01</code>). A byte of <code>C0</code> has bits 8 and 7 set. Read on a contact chip, the value says this:</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="The value 8000048000 byte by byte">
     <table>
-      <thead><tr><th scope="col">Byte</th><th scope="col">Stage of the transaction</th><th scope="col">The question it answers</th></tr></thead>
+      <thead><tr><th scope="col">Byte</th><th scope="col">Value</th><th scope="col">Contact chip reading</th></tr></thead>
       <tbody>
-        <tr><td class="nowrap">Byte 1</td><td>Offline data authentication</td><td>Is the card genuine, as far as the terminal can tell without the issuer?</td></tr>
-        <tr><td class="nowrap">Byte 2</td><td>Processing restrictions</td><td>May this application be used here, today, for this kind of transaction?</td></tr>
-        <tr><td class="nowrap">Byte 3</td><td>Cardholder verification</td><td>Was the cardholder checked, and how did that go?</td></tr>
-        <tr><td class="nowrap">Byte 4</td><td>Terminal risk management</td><td>Does the terminal itself want an online authorisation?</td></tr>
-        <tr><td class="nowrap">Byte 5</td><td>After going online</td><td>Did the card accept the issuer’s answer and the issuer’s scripts?</td></tr>
+        <tr><td class="nowrap">1</td><td class="mono" data-label="Value">80</td><td data-label="Reading">Bit 8: the terminal did not perform offline data authentication.</td></tr>
+        <tr><td class="nowrap">2</td><td class="mono" data-label="Value">00</td><td data-label="Reading">Nothing set.</td></tr>
+        <tr><td class="nowrap">3</td><td class="mono" data-label="Value">04</td><td data-label="Reading">Bit 3: the terminal captured an online cardholder verification method, such as an online PIN.</td></tr>
+        <tr><td class="nowrap">4</td><td class="mono" data-label="Value">80</td><td data-label="Reading">Bit 8: the amount reached the terminal’s floor limit.</td></tr>
+        <tr><td class="nowrap">5</td><td class="mono" data-label="Value">00</td><td data-label="Reading">Nothing set.</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Version 4.4 of the specification added bits for biometric verification and for XDA, a newer method of offline data authentication, and put them where there was room. A few bits therefore sit outside the stage of their byte: bytes 2 and 4 carry biometric bits, and byte 5 carries two bits about the keys for XDA.</p>
-  <p>Inside a byte the bits are numbered from 8 on the left, worth hex <code>80</code>, down to 1 on the right, worth <code>01</code>. A bit that is 1 means the statement that belongs to it is true. Several bits in one byte add up: <code>C0</code> is <code>80</code> plus <code>40</code>.</p>
-  <p>Take <code>80 00 04 80 00</code>, a common value at a cash machine:</p>
-  <pre class="bleed">Byte 1   80 = 1000 0000   bit 8   Offline data authentication was not performed
-Byte 2   00 = 0000 0000           nothing set
-Byte 3   04 = 0000 0100   bit 3   Online CVM captured
-Byte 4   80 = 1000 0000   bit 8   Transaction exceeds floor limit
-Byte 5   00 = 0000 0000           nothing set</pre>
-  <p>None of this is an error. A cash machine is always online, so it leaves out offline authentication, takes an online PIN (which is what “Online CVM captured” reports) and works with a floor limit of zero. A TVR that is not zero is a report, not a verdict: what happens next depends on the action codes described further down.</p>
+  <p>Three bits are set. A terminal that took an online PIN and has a floor limit of zero could produce this value. The TVR alone does not tell you that the terminal was a cash machine, that the issuer accepted the PIN or how the payment ended. For the method that was used, look at the CVM Results, tag <code>9F34</code>.</p>
 
-  <h2>Every bit of the TVR</h2>
-  <p>The names and positions are those of EMV 4.4, Book 3, Annex C5, Table 46, which defines 37 of the 40 bits. The last column gives the rule that makes a terminal set the bit, with the tags of the data objects involved.</p>
-  <p>Bits marked <span class="ver">4.4</span> are not in version 4.3 of Book 3. They came with Specification Bulletins 113 (SDA selected), 185 (biometric verification) and 243 (XDA), which version 4.4 took in. A terminal that predates them leaves them at zero, and an older document or decoder shows them as reserved.</p>
+  <h2>Every bit on a contact chip</h2>
+  <p>The names and positions are those of EMV 4.4, Book 3, Annex C5, Table 46. It gives a contact meaning to 37 of the 40 bits. One is reserved for future use and two are reserved for the contactless specifications. The last column gives the rule that makes a terminal set the bit, with the tags of the data objects involved.</p>
+  <p>Bits marked <span class="ver">4.4</span> are the 11 that the first edition of Book 3 version 4.3 (November 2011) did not have. They came with Specification Bulletins 113, 185 and 243, which version 4.4 took in. A terminal may have followed a bulletin before version 4.4 was published. An older document or decoder shows these bits as reserved.</p>
 
-  <h3>Byte 1: offline data authentication</h3>
+  <h3 id="byte-1">Byte 1: offline data authentication</h3>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR byte 1">
     <table class="bits">
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
-        <tr><td>8</td><td>80</td><td>Offline data authentication was not performed</td><td>It ran none of XDA, CDA, DDA and SDA: the card and the terminal have no method in common, or the terminal is online-only and supports none of them.</td></tr>
-        <tr><td>7</td><td>40</td><td>SDA failed</td><td>Static data authentication was run and the signed card data did not verify, or a key or certificate needed for it could not be recovered.</td></tr>
-        <tr><td>6</td><td>20</td><td>ICC data missing</td><td>The card says it supports a function, but a data object that the function needs is not on the card: for example a certificate for offline data authentication.</td></tr>
-        <tr><td>5</td><td>10</td><td>Card appears on terminal exception file</td><td>The card number is on the terminal’s own list of blocked cards. EMV does not require a terminal to keep such a list.</td></tr>
-        <tr><td>4</td><td>08</td><td>DDA failed</td><td>Dynamic data authentication was run and the card’s signature did not verify, or a key needed for it could not be recovered.</td></tr>
-        <tr><td>3</td><td>04</td><td>CDA failed</td><td>Combined DDA and application cryptogram generation was run and the signature that covers the cryptogram did not verify, or a key needed for it could not be recovered.</td></tr>
-        <tr><td>2</td><td>02</td><td>SDA selected</td><td><span class="ver">4.4</span> SDA is the method the terminal chose, so only static data protects this transaction.</td></tr>
-        <tr><td>1</td><td>01</td><td>XDA selected</td><td><span class="ver">4.4</span> XDA, the offline authentication method built on elliptic curve keys, is the method the terminal chose: the card’s Application Interchange Profile (<code>82</code>) and the Terminal Capabilities (<code>9F33</code>) both show support for it.</td></tr>
+        <tr><td>8</td><td>80</td><td>Offline data authentication was not performed</td><td>It used none of XDA, CDA, DDA and SDA, for example because the card and the terminal have no method in common.</td></tr>
+        <tr><td>7</td><td>40</td><td>SDA failed</td><td>Static data authentication was performed and did not succeed. A key or a certificate that was not available is one possible reason.</td></tr>
+        <tr><td>6</td><td>20</td><td>ICC data missing</td><td>A data object that the card has to carry under the conditions of Book 3, section 7.5, Table 35, is not there. Data that is missing during cardholder verification follows rules of its own.</td></tr>
+        <tr><td>5</td><td>10</td><td>Card appears on terminal exception file</td><td>The terminal keeps an exception file and found the card in it.</td></tr>
+        <tr><td>4</td><td>08</td><td>DDA failed</td><td>Dynamic data authentication was performed and did not succeed. The trace shows at which step.</td></tr>
+        <tr><td>3</td><td>04</td><td>CDA failed</td><td>Combined dynamic data authentication was performed and did not succeed. This includes a failure before the card was asked for a signature.</td></tr>
+        <tr><td>2</td><td>02</td><td>SDA selected</td><td><span class="ver">4.4</span> It chose SDA as the method. The bit names the method and says nothing about the result.</td></tr>
+        <tr><td>1</td><td>01</td><td>XDA selected</td><td><span class="ver">4.4</span> It chose XDA, which both the card and the terminal support. The bit is set before the first GENERATE AC command.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3>Byte 2: processing restrictions</h3>
+  <h3 id="byte-2">Byte 2: processing restrictions and biometrics</h3>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR byte 2">
     <table class="bits">
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
-        <tr><td>8</td><td>80</td><td>ICC and terminal have different application versions</td><td>The Application Version Number of the card (<code>9F08</code>) is not the one the terminal holds (<code>9F09</code>). Common, and usually harmless.</td></tr>
-        <tr><td>7</td><td>40</td><td>Expired application</td><td>The transaction date is later than the Application Expiration Date (<code>5F24</code>).</td></tr>
-        <tr><td>6</td><td>20</td><td>Application not yet effective</td><td>The transaction date is earlier than the Application Effective Date (<code>5F25</code>).</td></tr>
-        <tr><td>5</td><td>10</td><td>Requested service not allowed for card product</td><td>The Application Usage Control (<code>9F07</code>) does not allow this kind of transaction in this place: cash, for example, or use outside the issuer’s country.</td></tr>
-        <tr><td>4</td><td>08</td><td>New card</td><td>The card’s Last Online ATC Register (<code>9F13</code>) reads zero: the card has never completed an online transaction. The terminal finds this out during its velocity checks, although the bit sits in this byte.</td></tr>
-        <tr class="rfu"><td>3</td><td>04</td><td>Reserved for future use</td><td>–</td></tr>
-        <tr><td>2</td><td>02</td><td>Biometric performed and successful</td><td><span class="ver">4.4</span> The card accepted the cardholder’s biometric data in an offline biometric verification. Like “Online CVM captured” in byte 3, this bit reports a success.</td></tr>
-        <tr><td>1</td><td>01</td><td>Biometric template format not supported</td><td><span class="ver">4.4</span> The terminal supports none of the formats named in the card’s Biometric Information Templates for the biometric type in question.</td></tr>
+        <tr><td>8</td><td>80</td><td>ICC and terminal have different application versions</td><td>The card’s Application Version Number (<code>9F08</code>) differs from the terminal’s (<code>9F09</code>). If the card carries no <code>9F08</code>, the terminal takes the versions to be compatible and sets nothing.</td></tr>
+        <tr><td>7</td><td>40</td><td>Expired application</td><td>The transaction date is after the Application Expiration Date (<code>5F24</code>).</td></tr>
+        <tr><td>6</td><td>20</td><td>Application not yet effective</td><td>The transaction date is before the Application Effective Date (<code>5F25</code>).</td></tr>
+        <tr><td>5</td><td>10</td><td>Requested service not allowed for card product</td><td>The transaction fails a check against the Application Usage Control (<code>9F07</code>) that applies to it.</td></tr>
+        <tr><td>4</td><td>08</td><td>New card</td><td>During velocity checking the card returned its Last Online ATC Register (<code>9F13</code>) and the value was zero. The bit tells you about this counter and no more of the card’s history.</td></tr>
+        <tr class="rfu"><td>3</td><td>04</td><td>Reserved for future use</td><td>Never, under EMV 4.4. If the bit is set, check where the value comes from.</td></tr>
+        <tr><td>2</td><td>02</td><td>Biometric performed and successful</td><td><span class="ver">4.4</span> An offline biometric verification by the card succeeded.</td></tr>
+        <tr><td>1</td><td>01</td><td>Biometric template format not supported</td><td><span class="ver">4.4</span> The terminal supports none of the template formats that the card offers for the selected biometric type.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h3>Byte 3: cardholder verification</h3>
+  <h3 id="byte-3">Byte 3: cardholder verification</h3>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR byte 3">
     <table class="bits">
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
-        <tr><td>8</td><td>80</td><td>Cardholder verification was not successful</td><td>No rule in the card’s CVM List (<code>8E</code>) ended in a successful verification.</td></tr>
-        <tr><td>7</td><td>40</td><td>Unrecognised CVM</td><td>The CVM List contains a method code that the terminal does not know.</td></tr>
-        <tr><td>6</td><td>20</td><td>PIN Try Limit exceeded</td><td>The offline PIN cannot be tried any more: the PIN Try Counter (<code>9F17</code>) was at zero, or reached zero in this transaction.</td></tr>
-        <tr><td>5</td><td>10</td><td>PIN entry required and PIN pad not present or not working</td><td>A PIN method applies, but the terminal does not support it or its PIN pad does not work.</td></tr>
-        <tr><td>4</td><td>08</td><td>PIN entry required, PIN pad present, but PIN was not entered</td><td>The cardholder or the merchant skipped PIN entry (“PIN bypass”).</td></tr>
-        <tr><td>3</td><td>04</td><td>Online CVM captured</td><td>An online PIN was entered, or an online biometric was captured, and goes to the issuer to be checked. This is not a failure. Up to version 4.3 the bit was named “Online PIN entered”.</td></tr>
-        <tr><td>2</td><td>02</td><td>Biometric required but Biometric capture device not working</td><td><span class="ver">4.4</span> A biometric method applies and the terminal supports it, but its capture device does not work.</td></tr>
-        <tr><td>1</td><td>01</td><td>Biometric required, Biometric capture device present, but Biometric Subtype entry was bypassed</td><td><span class="ver">4.4</span> The cardholder or the merchant skipped the biometric capture.</td></tr>
+        <tr><td>8</td><td>80</td><td>Cardholder verification was not successful</td><td>Cardholder verification ended without success: no rule of the CVM List (<code>8E</code>) applied, a method failed and no further rule could be tried, or a rule said to fail. A card with no CVM List does not set this bit.</td></tr>
+        <tr><td>7</td><td>40</td><td>Unrecognised CVM</td><td>It reached a rule whose condition was met and did not know the method code of that rule. An unknown method in a rule that was skipped sets nothing.</td></tr>
+        <tr><td>6</td><td>20</td><td>PIN Try Limit exceeded</td><td>The offline PIN was blocked from the start, the last try was used up, or the card answered the VERIFY command with <code>6983</code> or <code>6984</code>. A PIN Try Counter (<code>9F17</code>) of zero is one way to get here.</td></tr>
+        <tr><td>5</td><td>10</td><td>PIN entry required and PIN pad not present or not working</td><td>A rule asked for a PIN, and the terminal does not support that kind of PIN or its PIN pad does not work.</td></tr>
+        <tr><td>4</td><td>08</td><td>PIN entry required, PIN pad present, but PIN was not entered</td><td>The cardholder or the merchant bypassed PIN entry.</td></tr>
+        <tr><td>3</td><td>04</td><td>Online CVM captured</td><td>An online PIN or an online biometric was captured to be sent to the issuer. The bit records the capture. Whether the issuer accepted it is not in the TVR. Before version 4.4 the bit was called “Online PIN entered”.</td></tr>
+        <tr><td>2</td><td>02</td><td>Biometric required but Biometric capture device not working</td><td><span class="ver">4.4</span> The selected biometric method is supported but its capture device does not work.</td></tr>
+        <tr><td>1</td><td>01</td><td>Biometric required, Biometric capture device present, but Biometric Subtype entry was bypassed</td><td><span class="ver">4.4</span> The cardholder or the merchant bypassed the biometric entry.</td></tr>
       </tbody>
     </table>
   </div>
+  <p>A PIN that was entered is not yet a PIN that was correct, and one failed method does not prove a wrong PIN. The CVM Results (<code>9F34</code>) name the last method that was performed and its outcome.</p>
 
-  <h3>Byte 4: terminal risk management</h3>
+  <h3 id="byte-4">Byte 4: terminal risk management</h3>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR byte 4">
     <table class="bits">
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
-        <tr><td>8</td><td>80</td><td>Transaction exceeds floor limit</td><td>The amount is equal to or above the Terminal Floor Limit (<code>9F1B</code>). A terminal that keeps a log of its transactions first adds the amount of an earlier transaction with the same card. With a floor limit of zero the bit is set on every transaction.</td></tr>
-        <tr><td>7</td><td>40</td><td>Lower consecutive offline limit exceeded</td><td>The number of transactions since the card was last online (Application Transaction Counter <code>9F36</code> minus Last Online ATC Register <code>9F13</code>) is above the card’s Lower Consecutive Offline Limit (<code>9F14</code>).</td></tr>
-        <tr><td>6</td><td>20</td><td>Upper consecutive offline limit exceeded</td><td>The same count is above the Upper Consecutive Offline Limit (<code>9F23</code>). When the terminal cannot read the two counters from the card, or the counters do not fit together, it sets this bit and the one above together.</td></tr>
-        <tr><td>5</td><td>10</td><td>Transaction selected randomly for online processing</td><td>The terminal’s random selection picked this transaction to go online.</td></tr>
-        <tr><td>4</td><td>08</td><td>Merchant forced transaction online</td><td>The merchant asked for an online authorisation, usually because something about the sale looked wrong.</td></tr>
-        <tr><td>3</td><td>04</td><td>Biometric Try Limit exceeded</td><td><span class="ver">4.4</span> The offline biometric method is blocked, or its last remaining try was used up in this transaction.</td></tr>
-        <tr><td>2</td><td>02</td><td>A selected Biometric Type not supported</td><td><span class="ver">4.4</span> The CVM List asks for a biometric type (face, finger, palm, iris or voice) that the terminal does not support.</td></tr>
-        <tr><td>1</td><td>01</td><td>XDA signature verification failed</td><td><span class="ver">4.4</span> XDA was selected, the keys were found and recovered, and the card’s signature still did not verify.</td></tr>
+        <tr><td>8</td><td>80</td><td>Transaction exceeds floor limit</td><td>The amount is equal to or greater than the Terminal Floor Limit (<code>9F1B</code>). If the terminal’s log holds an earlier transaction with the same card, the most recent one is added to the amount first. With a floor limit of zero every transaction sets the bit, and the bit alone does not decide the outcome.</td></tr>
+        <tr><td>7</td><td>40</td><td>Lower consecutive offline limit exceeded</td><td>In velocity checking, the number of transactions since the last online one is greater than the Lower Consecutive Offline Limit (<code>9F14</code>), or one of the cases below the table applies.</td></tr>
+        <tr><td>6</td><td>20</td><td>Upper consecutive offline limit exceeded</td><td>The same number is also greater than the Upper Consecutive Offline Limit (<code>9F23</code>), or one of the cases below the table applies.</td></tr>
+        <tr><td>5</td><td>10</td><td>Transaction selected randomly for online processing</td><td>Random selection picked this transaction to go online.</td></tr>
+        <tr><td>4</td><td>08</td><td>Merchant forced transaction online</td><td>The merchant asked for an online authorisation.</td></tr>
+        <tr><td>3</td><td>04</td><td>Biometric Try Limit exceeded</td><td><span class="ver">4.4</span> The offline biometric method was blocked from the start, its last try was used up, or the card answered the final VERIFY command with <code>6983</code> or <code>6984</code>.</td></tr>
+        <tr><td>2</td><td>02</td><td>A selected Biometric Type not supported</td><td><span class="ver">4.4</span> A rule named a biometric type, and the card and the terminal support none in common.</td></tr>
+        <tr><td>1</td><td>01</td><td>XDA signature verification failed</td><td><span class="ver">4.4</span> The keys were found and recovered, and the XDA signature still did not verify.</td></tr>
       </tbody>
     </table>
   </div>
+  <p><strong>Velocity checking</strong> runs only if the card carries both limits, <code>9F14</code> and <code>9F23</code>. The terminal reads the Application Transaction Counter (<code>9F36</code>) and the Last Online ATC Register (<code>9F13</code>) from the card and compares their difference with the limits. It sets both bits at once, without comparing anything, if the card does not return one of the two counters or if <code>9F36</code> is not greater than <code>9F13</code>. So the two bits together can mean that both limits really were exceeded, or that the counters could not be used.</p>
 
-  <h3>Byte 5: after going online, and the keys for XDA</h3>
+  <h3 id="byte-5">Byte 5: default TDOL, issuer data and the keys for XDA</h3>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR byte 5">
     <table class="bits">
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
-        <tr><td>8</td><td>80</td><td>Default TDOL used</td><td>The card has no Transaction Certificate Data Object List (<code>97</code>) and the terminal used its own default list to build the hash that the card asked for. Rare today.</td></tr>
-        <tr><td>7</td><td>40</td><td>Issuer authentication failed</td><td>The card did not accept the issuer’s response cryptogram (the ARPC, in tag <code>91</code>) that the terminal presented with EXTERNAL AUTHENTICATE.</td></tr>
-        <tr><td>6</td><td>20</td><td>Script processing failed before final GENERATE AC</td><td>The card rejected a command of an issuer script that came in template <code>71</code>.</td></tr>
-        <tr><td>5</td><td>10</td><td>Script processing failed after final GENERATE AC</td><td>The card rejected a command of an issuer script that came in template <code>72</code>.</td></tr>
-        <tr class="rfu"><td>4</td><td>08</td><td>Reserved for the EMV Contactless Specifications</td><td>Zero in a contact transaction. Contactless Kernel 2 uses the bit: see below.</td></tr>
-        <tr><td>3</td><td>04</td><td>CA ECC key missing</td><td><span class="ver">4.4</span> XDA was selected, but the terminal does not hold the certification authority’s elliptic curve public key that the card’s index (<code>8F</code>) points to, or the card gives no index.</td></tr>
-        <tr><td>2</td><td>02</td><td>ECC key recovery failed</td><td><span class="ver">4.4</span> XDA was selected and the certification authority’s key is there, but the issuer’s or the card’s public key could not be authenticated and recovered.</td></tr>
-        <tr class="rfu"><td>1</td><td>01</td><td>Reserved for the EMV Contactless Specifications</td><td>Zero in a contact transaction. Contactless Kernel 2 uses the bit: see below.</td></tr>
+        <tr><td>8</td><td>80</td><td>Default TDOL used</td><td>The card carries no TDOL (<code>97</code>) and the terminal used its own default list to compute the TC Hash Value. A terminal that has no default list assumes an empty one and does not set the bit.</td></tr>
+        <tr><td>7</td><td>40</td><td>Issuer authentication failed</td><td>The card answered the EXTERNAL AUTHENTICATE command with a status other than <code>9000</code>.</td></tr>
+        <tr><td>6</td><td>20</td><td>Script processing failed before final GENERATE AC</td><td>An issuer script in template <code>71</code> could not be processed. The cause can be a format error that the terminal found before it sent any command to the card, or a command that the card refused.</td></tr>
+        <tr><td>5</td><td>10</td><td>Script processing failed after final GENERATE AC</td><td>The same for an issuer script in template <code>72</code>.</td></tr>
+        <tr class="rfu"><td>4</td><td>08</td><td>Reserved for the EMV Contactless Specifications</td><td>Never on a contact chip. For contactless, see <a href="#kernel-2">Kernel 2</a> below.</td></tr>
+        <tr><td>3</td><td>04</td><td>CA ECC key missing</td><td><span class="ver">4.4</span> With XDA: the card gave no Certification Authority Public Key Index (<code>8F</code>), or the terminal does not hold the ECC key that the index points to.</td></tr>
+        <tr><td>2</td><td>02</td><td>ECC key recovery failed</td><td><span class="ver">4.4</span> With XDA: the CA key was there, but the terminal could not recover and authenticate the issuer’s or the card’s public key. The bit is set only after the first GENERATE AC command.</td></tr>
+        <tr class="rfu"><td>1</td><td>01</td><td>Reserved for the EMV Contactless Specifications</td><td>Never on a contact chip. For contactless, see <a href="#kernel-2">Kernel 2</a> below.</td></tr>
       </tbody>
     </table>
   </div>
+  <p><strong>When a bit is set matters.</strong> Bits 7, 6 and 5 of byte 5 belong to the steps after the online request, so the TVR in that request does not have them yet. “XDA selected” is set before the first GENERATE AC, and Book 3, section 10.3, allows only one of the three XDA failure bits at a time (“CA ECC key missing”, “ECC key recovery failed”, “XDA signature verification failed”). A value with two of them, or with one of them and no “XDA selected”, does not follow these rules: check the profile and the trace.</p>
 
-  <p>Bits 7, 6 and 5 of byte 5 can only be set after the terminal has been online, so the TVR in an authorisation request never has them. Two of the XDA bits are late as well: “ECC key recovery failed” and “XDA signature verification failed” are set only after the first GENERATE AC, when the card has already produced its cryptogram. Look for all of these in the TVR of the finished transaction: on the receipt, in the terminal log, in an advice or a reversal, or in the clearing record.</p>
-
-  <h3 id="kernel-2">Byte 5 in contactless Kernel 2</h3>
-  <p>Book 3 describes the contact chip. A contactless transaction is run by a kernel, and each kernel has its own book of the EMV Contactless Specifications. Book C-2 describes Kernel 2, the kernel for Mastercard cards, and gives the low four bits of byte 5 to its relay resistance protocol: a timed exchange between reader and card that is meant to show that the card is really at the reader and is not being relayed from somewhere else.</p>
+  <h2 id="kernel-2">Contactless Kernel 2, version 2.10</h2>
+  <p>Book 3 describes the contact chip. A contactless transaction is run by a kernel, and each kernel has a book of its own in the EMV Contactless Specifications. Book C-2 describes Kernel 2. Use the reading below when the trace shows Kernel 2 and its version. The brand of the card alone is not enough to tell.</p>
+  <p>Book C-2 version 2.10 (March 2021), Annex A.1.170, differs from the contact tables above in these places:</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Where Kernel 2 version 2.10 reads the TVR differently">
+    <table>
+      <thead><tr><th scope="col">Where</th><th scope="col">Contact chip, EMV 4.4</th><th scope="col">Kernel 2, version 2.10</th></tr></thead>
+      <tbody>
+        <tr><td class="nowrap">Byte 1, bits 2–1</td><td data-label="Contact chip">SDA selected, XDA selected</td><td data-label="Kernel 2">Reserved for future use</td></tr>
+        <tr><td class="nowrap">Byte 2, bits 3–1</td><td data-label="Contact chip">Reserved, and two biometric bits</td><td data-label="Kernel 2">Reserved for future use</td></tr>
+        <tr><td class="nowrap">Byte 3, bit 3</td><td data-label="Contact chip">Online CVM captured</td><td data-label="Kernel 2">Online PIN entered</td></tr>
+        <tr><td class="nowrap">Byte 3, bits 2–1</td><td data-label="Contact chip">Two biometric bits</td><td data-label="Kernel 2">Reserved for future use</td></tr>
+        <tr><td class="nowrap">Byte 4, bits 3–1</td><td data-label="Contact chip">Two biometric bits, XDA signature verification failed</td><td data-label="Kernel 2">Reserved for future use</td></tr>
+        <tr><td class="nowrap">Byte 5, bits 4–1</td><td data-label="Contact chip">Reserved, CA ECC key missing, ECC key recovery failed, reserved</td><td data-label="Kernel 2">The relay resistance protocol, as in the next table</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The relay resistance protocol measures how long the card takes to answer, to notice a relay between a card and a reader that are far apart. Bits 4 and 3 of byte 5 are flags. Bits 2 and 1 are read together as one status with four values, so the status says something at <code>00</code> too.</p>
   <div class="table-wrap full" tabindex="0" role="region" aria-label="TVR byte 5, bits 4 to 1, in Contactless Kernel 2">
     <table>
       <thead><tr><th scope="col">Bits</th><th scope="col">Value</th><th scope="col">Meaning in Kernel 2</th></tr></thead>
@@ -150,108 +161,79 @@ Byte 5   00 = 0000 0000           nothing set</pre>
         <tr><td class="nowrap">2–1</td><td class="mono">00</td><td>Relay resistance protocol not supported</td></tr>
         <tr><td class="nowrap">2–1</td><td class="mono">01</td><td>Relay resistance protocol not performed</td></tr>
         <tr><td class="nowrap">2–1</td><td class="mono">10</td><td>Relay resistance protocol performed</td></tr>
-        <tr class="rfu"><td class="nowrap">2–1</td><td class="mono">11</td><td>Reserved</td></tr>
+        <tr class="rfu"><td class="nowrap">2–1</td><td class="mono">11</td><td>Reserved for future use</td></tr>
       </tbody>
     </table>
   </div>
-  <p>So one value has two readings. Hex <code>04</code> in byte 5 is “CA ECC key missing” in a contact transaction and “Relay resistance time limits exceeded” in Kernel 2; <code>02</code> is “ECC key recovery failed” in the one and “Relay resistance protocol performed” in the other. Find out which interface and which kernel produced a TVR before you read these four bits. The decoder at the top of this page has a switch for it; try it with <code>0000008002</code>.</p>
+  <p>Version 2.10 defines the status <code>00</code> but does not use it. If a value that should come from Kernel 2 ends in <code>00</code>, check the profile and the step at which it was recorded. “Performed” says that the exchange ran, and the two flags say how it went: <code>0A</code> in byte 5 is “performed” with the threshold flag, <code>06</code> is “performed” with the time limits flag.</p>
+  <p>Where a name is the same, the rule can still differ. Kernel 2 version 2.10 sets “Transaction exceeds floor limit” only when the amount is greater than the Reader Contactless Floor Limit (<code>DF8123</code>), where the contact rule also counts an amount equal to the limit. Kernel 2 also has its own rules for the decision that follows (Book C-2, section 7.8).</p>
 
-  <h2>Values you will see every day</h2>
-  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Common TVR values">
-    <table class="stack">
-      <thead><tr><th scope="col">TVR</th><th scope="col">Bits set</th><th scope="col">Where you usually see it</th></tr></thead>
+  <h2 id="values">Values to try</h2>
+  <p>These values are made up to show how the reading works. They are not statistics of what terminals send. Each one is a button at the top of the page.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="TVR values to try">
+    <table>
+      <thead><tr><th scope="col">TVR</th><th scope="col">Bits set</th><th scope="col">Reading</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap">0000000000</td><td data-label="Bits set">None</td><td data-label="Where you usually see it">Nothing to report. Normal for a transaction approved offline, and for contactless transactions in which the kernel leaves the TVR at zero.</td></tr>
-        <tr><td class="mono nowrap">0000008000</td><td data-label="Bits set">Transaction exceeds floor limit</td><td data-label="Where you usually see it">A shop terminal with a floor limit of zero, which sends everything online. Probably the most common value of all.</td></tr>
-        <tr><td class="mono nowrap">0080008000</td><td data-label="Bits set">Different application versions; exceeds floor limit</td><td data-label="Where you usually see it">The same terminal with a card whose application version is not the terminal’s. Harmless.</td></tr>
-        <tr><td class="mono nowrap">0000048000</td><td data-label="Bits set">Online CVM captured; exceeds floor limit</td><td data-label="Where you usually see it">A shop terminal that took an online PIN.</td></tr>
-        <tr><td class="mono nowrap">8000048000</td><td data-label="Bits set">Offline data authentication was not performed; online CVM captured; exceeds floor limit</td><td data-label="Where you usually see it">A cash machine: always online, so it skips offline authentication and takes an online PIN.</td></tr>
-        <tr><td class="mono nowrap">0000088000</td><td data-label="Bits set">PIN required but not entered; exceeds floor limit</td><td data-label="Where you usually see it">PIN bypass. Look at the CVM Results to see what the terminal did instead.</td></tr>
-        <tr><td class="mono nowrap">0000808000</td><td data-label="Bits set">Cardholder verification was not successful; exceeds floor limit</td><td data-label="Where you usually see it">A wrong or blocked PIN, or no usable method in the card’s list. The request normally still goes online and the issuer decides.</td></tr>
-        <tr><td class="mono nowrap">0040008000</td><td data-label="Bits set">Expired application; exceeds floor limit</td><td data-label="Where you usually see it">A card past its expiry date.</td></tr>
-        <tr><td class="mono nowrap">0400008000</td><td data-label="Bits set">CDA failed; exceeds floor limit</td><td data-label="Where you usually see it">Offline authentication went wrong. On one card it may be a damaged or forged card; on every card of one scheme it points at the terminal.</td></tr>
+        <tr><td class="mono nowrap">0000008000</td><td data-label="Bits set">1</td><td data-label="Reading">Byte 4 bit 8: the floor limit check fired. The amount and the outcome of the payment are not in the TVR.</td></tr>
+        <tr><td class="mono nowrap">8000048000</td><td data-label="Bits set">3</td><td data-label="Reading">Byte 1 bit 8, byte 3 bit 3 and byte 4 bit 8. On a contact chip the middle one is any online CVM. In Kernel 2 version 2.10 it is an online PIN.</td></tr>
+        <tr><td class="mono nowrap">0400808040</td><td data-label="Bits set">4</td><td data-label="Reading">CDA failed, cardholder verification was not successful, floor limit, issuer authentication failed. A made-up contact value from late in a transaction: the last bit is set after the online response, so this cannot be the TVR of the first authorisation request.</td></tr>
+        <tr><td class="mono nowrap">0100008002</td><td data-label="Bits set">3</td><td data-label="Reading">A contact transaction with XDA after the first GENERATE AC: XDA selected, floor limit, ECC key recovery failed.</td></tr>
+        <tr><td class="mono nowrap">0000008002</td><td data-label="Bits set">2</td><td data-label="Reading">In Kernel 2: floor limit, and the relay resistance protocol was performed. Read as contact, it reports an ECC key recovery failure with no “XDA selected”, which the contact rules do not produce. Switch the reading to see both.</td></tr>
       </tbody>
     </table>
   </div>
+  <p>The first three values end in status <code>00</code> when they are read as Kernel 2, so they are contact examples. Switching the reading changes the names and never the value you typed.</p>
 
-  <h2>How the TVR decides what happens next</h2>
-  <p>When its checks are done, the terminal compares the TVR with <strong>action codes</strong>. An action code has the same five bytes and the same bits as the TVR; a bit set to 1 says “act on this condition”. There are three pairs. The Issuer Action Codes come from the card (Denial <code>9F0E</code>, Online <code>9F0F</code>, Default <code>9F0D</code>). The Terminal Action Codes of the same three kinds are configured in the terminal, with values set by the card scheme and the acquirer.</p>
+  <h2 id="decision">How a contact terminal asks for a decision</h2>
+  <p>When its checks are done, the terminal compares the TVR with <strong>action codes</strong>. An action code has the same five bytes and the same bits as the TVR. It is a mask: a bit set to 1 says “act on this condition” and reports nothing about a transaction. There are three pairs. The Issuer Action Codes come from the card (Denial <code>9F0E</code>, Online <code>9F0F</code>, Default <code>9F0D</code>) and the Terminal Action Codes are configured in the terminal. For each step the terminal looks for a bit that is set both in the TVR and in the issuer’s or the terminal’s code.</p>
   <ol>
-    <li><strong>Denial.</strong> If a bit that is set in the TVR is also set in the Issuer or the Terminal Action Code for denial, the terminal asks the card to decline offline (it requests an AAC).</li>
-    <li><strong>Online.</strong> Otherwise a terminal that can go online looks at the two Online codes. If a TVR bit is also set in one of them, it asks the card for an authorisation request cryptogram (an ARQC) and goes online. An online-only terminal needs no match: it goes online whenever the denial test did not stop the transaction.</li>
-    <li><strong>Default.</strong> If the terminal cannot go online, because it is an offline-only terminal or because the connection failed, a match with one of the two Default codes means decline.</li>
-    <li><strong>Otherwise</strong> the terminal asks the card to approve offline (it requests a TC).</li>
+    <li><strong>Denial.</strong> A match makes the terminal ask the card to decline (it requests an AAC).</li>
+    <li><strong>Online.</strong> A terminal that can work both online and offline asks for an authorisation request cryptogram (an ARQC) on a match and for an offline approval (a TC) otherwise. An online-only terminal asks for an ARQC whether there is a match or not. An offline-only terminal may skip this step.</li>
+    <li><strong>Default.</strong> This step applies when the terminal cannot go online: it is offline-only, or the connection failed. A match means a request to decline, no match a request to approve. An online-only terminal whose connection failed may skip the step, and then it has to ask for a decline in the second GENERATE AC.</li>
   </ol>
-  <p>Here is the comparison for the everyday value <code>0000008000</code>. The action codes are made up to show the mechanics; they are not the values of any card scheme. Each line of codes stands for the issuer’s and the terminal’s code taken together:</p>
+  <p>The card has the last word. Asked for a TC it may answer with an ARQC or an AAC, and asked for an ARQC it may answer with an AAC.</p>
+  <p>A code that is missing gets a default value, each code separately. A missing Issuer Action Code – Denial counts as all zeros, a missing Issuer Action Code – Online or Default as all ones, and a Terminal Action Code that is not configured as all zeros.</p>
+  <p>Here is the comparison for <code>0000008000</code> on a terminal that can work both ways. The codes are made up to show the mechanics and are not the values of any card scheme. Each line of codes stands for the issuer’s and the terminal’s code taken together:</p>
   <pre class="bleed">TVR            00 00 00 80 00
 Denial codes   00 10 00 00 00   no bit in common
-Online codes   DC 40 04 F8 00   byte 4, bit 8 in common: go online</pre>
-  <p>Change the TVR to <code>0010008000</code> (requested service not allowed) and the first line already matches: the terminal asks for a decline without going online. You can read action codes with the same bit tables as the TVR; <a href="{{root}}emv-tlv-decoder/#in=9F0E0500100000009F0F05DC4004F8009F0D05DC4000A800">this example set opens in the EMV TLV decoder</a>.</p>
-  <p>Two more rules complete the picture. A card that carries no Issuer Action Codes is treated as if its Denial code were all zeros and its Online and Default codes all ones; a Terminal Action Code that is not configured counts as all zeros. And the card has the last word: asked to approve, it may still answer with a request to go online or with a decline, according to its own risk rules. The reverse is not possible: a card that is asked to decline cannot approve.</p>
-
-  <p>Book 3 also gives a piece of advice on the terminal’s side: the Terminal Action Codes for Online and for Default should at least have the bits for a failed or missing offline data authentication set (“Offline data authentication was not performed”, the SDA, DDA and CDA failures and the three XDA failures). Otherwise a forged card whose Issuer Action Codes are all zeros would have every transaction approved offline.</p>
+Online codes   DC 40 04 F8 00   byte 4, bit 8 in common: ask for an ARQC</pre>
+  <p>Change the TVR to <code>0010008000</code> (requested service not allowed) and the first line already matches: the terminal asks for a decline. You can read action codes with the same bit tables as the TVR. <a href="{{root}}emv-tlv-decoder/#in=950500000080009F0E0500100000009F0F05DC4004F8009F0D05DC4000A800">Open this TVR with three made-up Issuer Action Codes in the EMV TLV decoder.</a></p>
+  <p>The rules are in Book 3, sections 9.3, 10.7 and 10.8.</p>
 
   <h2>What the issuer sees</h2>
-  <p>The TVR in field 55 of the authorisation request is the value at the moment the terminal asked the card for the cryptogram. Most cards list tag <code>95</code> among the data they want for that cryptogram (in the list CDOL1, tag <code>8C</code>), which makes the TVR part of what the ARQC is calculated over. Two things follow:</p>
-  <ul>
-    <li>An issuer can rely on the TVR about as much as on the cryptogram itself, and many issuers have authorisation rules on single bits, such as PIN bypass or a failed offline authentication.</li>
-    <li>The issuer host has to check the ARQC with the TVR exactly as it arrived. A system on the way that changes tag <code>95</code>, or fills it with zeros, makes a genuine card fail the cryptogram check.</li>
-  </ul>
+  <p>Keep a note of where each TVR was recorded. The value that the terminal gave the card for the first GENERATE AC, the value it sent in the online request and the value in its final log can differ, and a difference alone is no sign of tampering. Which data the card wants for its cryptogram is listed in CDOL1 (<code>8C</code>). In the XDA failure case of Book 4, section 6.3.2.2.4, the online request already carries a failure bit that was set after the first GENERATE AC, and Book 4 tells the issuer to set “ECC key recovery failed” and “XDA signature verification failed” to 0 when it checks the cryptogram. So follow the card’s and the host’s specifications for the check instead of a fixed rule about the TVR.</p>
+  <p>Tag <code>95</code> often travels in field 55 of an ISO 8583 message, but the layout of that field depends on the network, so check the message specification first. And a condition that the terminal reported cannot by itself tell you why an issuer declined a payment.</p>
 
-  <h2>The TVR and its neighbours</h2>
-  <p>The TVR rarely explains a transaction alone. These data objects usually travel with it:</p>
-  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Data objects next to the TVR">
-    <table class="stack">
-      <thead><tr><th scope="col">Tag</th><th scope="col">Name</th><th scope="col">Set by</th><th scope="col">What it adds to the TVR</th></tr></thead>
+  <h2 id="next">What to check next</h2>
+  <p>Start with the Transaction Status Information (<code>9B</code>), which says which steps were performed, and the CVM Results (<code>9F34</code>), which name the last cardholder verification method and its outcome. Compare the Application Interchange Profile (<code>82</code>) with the Terminal Capabilities (<code>9F33</code>). Read the Issuer Application Data (<code>9F10</code>) with the specification of the card’s own application, because its layout is not the same for every card.</p>
+  <p>The first column of the table is what the TVR shows, the second is a guess at the reason, and the third is how to test the guess.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="From a TVR bit to the next check">
+    <table>
+      <thead><tr><th scope="col">What you see</th><th scope="col">Possible explanation</th><th scope="col">What to check</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap">95</td><td data-label="Name">Terminal Verification Results</td><td data-label="Set by">Terminal</td><td data-label="What it adds to the TVR">What failed or was unusual.</td></tr>
-        <tr><td class="mono nowrap">9B</td><td data-label="Name">Transaction Status Information</td><td data-label="Set by">Terminal</td><td data-label="What it adds to the TVR">Which steps were performed at all. A clean byte 3 means little if the TSI says that cardholder verification was not performed.</td></tr>
-        <tr><td class="mono nowrap">9F34</td><td data-label="Name">CVM Results</td><td data-label="Set by">Terminal</td><td data-label="What it adds to the TVR">The last cardholder verification method that was tried, the condition it was tried under, and its result.</td></tr>
-        <tr><td class="mono nowrap">82</td><td data-label="Name">Application Interchange Profile</td><td data-label="Set by">Card</td><td data-label="What it adds to the TVR">Which functions the card supports, and so which TVR bits can come up at all.</td></tr>
-        <tr><td class="mono nowrap">8E</td><td data-label="Name">CVM List</td><td data-label="Set by">Card</td><td data-label="What it adds to the TVR">The issuer’s ordered list of verification methods that byte 3 reports on.</td></tr>
-        <tr><td class="mono nowrap">9F0D 9F0E 9F0F</td><td data-label="Name">Issuer Action Codes: Default, Denial, Online</td><td data-label="Set by">Card</td><td data-label="What it adds to the TVR">The issuer’s view of which TVR bits mean decline and which mean go online.</td></tr>
-        <tr><td class="mono nowrap">9F10</td><td data-label="Name">Issuer Application Data</td><td data-label="Set by">Card</td><td data-label="What it adds to the TVR">Among other things the card’s own verification results. Its layout is defined by each card scheme, not by EMV.</td></tr>
+        <tr><td><strong>DDA failed</strong> or <strong>CDA failed</strong> again and again on one terminal</td><td data-label="Possible explanation">A configuration or certificate problem that affects many cards.</td><td data-label="What to check">The step that fails, compared with a terminal that works. The application’s RID and the CA key index (<code>8F</code>).</td></tr>
+        <tr><td><strong>CA ECC key missing</strong></td><td data-label="Possible explanation">The card gave no key index, or the terminal does not hold the key.</td><td data-label="What to check">First whether <code>8F</code> is present, then the terminal’s list of CA keys for this RID and index.</td></tr>
+        <tr><td><strong>Offline data authentication was not performed</strong></td><td data-label="Possible explanation">The card and the terminal have no method in common, or the terminal is online-only and supports none.</td><td data-label="What to check"><code>82</code> against <code>9F33</code>, the selected application and <code>9B</code>.</td></tr>
+        <tr><td><strong>Requested service not allowed for card product</strong></td><td data-label="Possible explanation">The product restricts the kind of transaction, the place or the kind of terminal.</td><td data-label="What to check"><code>9F07</code>, the Issuer Country Code (<code>5F28</code>) against the Terminal Country Code (<code>9F1A</code>), the terminal type and the transaction type.</td></tr>
+        <tr><td><strong>Cardholder verification was not successful</strong></td><td data-label="Possible explanation">No rule applied, a method failed with no rule left to try, or a rule said to fail.</td><td data-label="What to check"><code>8E</code>, <code>9F34</code>, <code>9B</code> and the order in which the rules were tried. The bit alone does not show a wrong PIN.</td></tr>
+        <tr><td>Both <strong>consecutive offline limit</strong> bits</td><td data-label="Possible explanation">Both limits were exceeded, a counter was not returned, or the counters do not fit together.</td><td data-label="What to check"><code>9F14</code> and <code>9F23</code>, then the card’s answers to GET DATA for <code>9F36</code> and <code>9F13</code>.</td></tr>
+        <tr><td><strong>Issuer authentication failed</strong></td><td data-label="Possible explanation">The card did not accept the data from the issuer.</td><td data-label="What to check">The status of EXTERNAL AUTHENTICATE, <code>82</code>, and whether the response carried Issuer Authentication Data (<code>91</code>). A card that takes this data in the second GENERATE AC follows another path.</td></tr>
+        <tr><td><strong>Script processing failed</strong>, before or after the final GENERATE AC</td><td data-label="Possible explanation">A format error in the script, or a command that the card refused.</td><td data-label="What to check">Template <code>71</code> or <code>72</code>, the Issuer Script Results, and whether any command reached the card. Book 3, Annex E, has examples.</td></tr>
       </tbody>
     </table>
   </div>
 
-  <h2>Differences to expect</h2>
+  <h2>Sources and scope</h2>
+  <p>This guide was written against these editions, all published by EMVCo:</p>
   <ul>
-    <li><strong>Versions of the specification.</strong> Eleven of the 37 bits, and the name “Online CVM captured”, are not in version 4.3 of Book 3. A terminal, a host or a decoder built to the older version treats those bits as reserved. Reserved bits should be zero; a careful decoder shows a reserved bit that is set instead of hiding it.</li>
-    <li><strong>Contact and contactless.</strong> The four low bits of byte 5 mean one thing in Book 3 and another in Contactless Kernel 2, as described <a href="#kernel-2">above</a>. The other kernels have their own books, and each says which checks its kernel runs and which TVR bits it sets. Some kernels run only a few of the checks described here and can leave the TVR at zero, so zeros from a contactless transaction do not prove that every check was passed.</li>
-    <li><strong>Action codes.</strong> Terminal Action Codes differ by card scheme and by type of terminal (attended, unattended, cash machine). The same TVR can therefore mean “go online” at one terminal and “decline” at another.</li>
-    <li><strong>Processing hosts.</strong> Scheme message specifications normally require tag <code>95</code> in the chip data of an authorisation request. Whether a host stores it, shows it to support staff or uses it in its rules is up to the processor.</li>
+    <li><a href="https://www.emvco.com/specifications/book-3-application-specification-2/">EMV Book 3, version 4.4</a> (October 2022): the revision log, sections 7.5, 9.2, 9.3 and 10.1 to 10.10, Annex C5 with Table 46, and Annex E.</li>
+    <li><a href="https://www.emvco.com/specifications/book-3-application-specification/">EMV Book 3, version 4.3</a> (November 2011): Annex C5, Table 42, for the bits that version 4.4 added.</li>
+    <li><a href="https://www.emvco.com/specifications/book-4-cardholder-attendant-and-acquirer-interface-requirements-2/">EMV Book 4, version 4.4</a>: section 6.3.2 on XDA, and sections 6.3.4 and 6.4.</li>
+    <li><a href="https://www.emvco.com/specifications/book-c-2-kernel-2-specification/">EMV Contactless Book C-2, Kernel 2, version 2.10</a> (March 2021): Annex A.1.170, section 7.8, and step S456 for the floor limit.</li>
   </ul>
-
-  <h2>Reading a problem from the TVR</h2>
-  <p>A bit says which check did not pass. It does not say why. The middle column names causes that are common in practice, not established ones: confirm a cause with the data in the last column before you act on it.</p>
-  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Reading a problem from the TVR">
-    <table class="stack">
-      <thead><tr><th scope="col">The TVR shows</th><th scope="col">Possible cause</th><th scope="col">What to check</th></tr></thead>
-      <tbody>
-        <tr><td><strong>DDA failed</strong> or <strong>CDA failed</strong> on every card of one scheme at one terminal</td><td data-label="Possible cause">The terminal does not hold the certification authority public key that the cards point to, or holds one that has expired.</td><td data-label="What to check">The CA public keys loaded in the terminal for that scheme, against the index the card gives in tag <code>8F</code>.</td></tr>
-        <tr><td><strong>CA ECC key missing</strong></td><td data-label="Possible cause">Here the bit names the cause itself: the terminal has no elliptic curve key of the certification authority for the index that the card gives.</td><td data-label="What to check">The CA ECC keys loaded in the terminal for that scheme, against tag <code>8F</code>.</td></tr>
-        <tr><td><strong>Offline data authentication was not performed</strong> at a terminal that is not online-only</td><td data-label="Possible cause">The card and the terminal support no method in common.</td><td data-label="What to check">The card’s Application Interchange Profile (<code>82</code>) against the Terminal Capabilities (<code>9F33</code>).</td></tr>
-        <tr><td><strong>Requested service not allowed for card product</strong></td><td data-label="Possible cause">The issuer restricts the card: domestic use only, no cash, no cashback.</td><td data-label="What to check">Application Usage Control (<code>9F07</code>), Issuer Country Code (<code>5F28</code>) against Terminal Country Code (<code>9F1A</code>).</td></tr>
-        <tr><td><strong>Cardholder verification was not successful</strong></td><td data-label="Possible cause">A wrong or blocked PIN, or no rule of the CVM List that this terminal can carry out.</td><td data-label="What to check">CVM Results (<code>9F34</code>), the CVM List (<code>8E</code>) and the Terminal Capabilities (<code>9F33</code>).</td></tr>
-        <tr><td>Both <strong>consecutive offline limit</strong> bits on a card that is clearly not new</td><td data-label="Possible cause">The card carries the limits, but the terminal could not read the two counters from it, or the counters do not fit together.</td><td data-label="What to check">Whether the card returns the Application Transaction Counter (<code>9F36</code>) and the Last Online ATC Register (<code>9F13</code>) to GET DATA, and their values.</td></tr>
-        <tr><td><strong>Issuer authentication failed</strong>, after an approved online response</td><td data-label="Possible cause">The ARPC from the issuer host did not verify on the card: a wrong key, a wrong ARPC method, or response data that was changed on the way.</td><td data-label="What to check">The issuer host’s keys and ARPC method, and tag <code>91</code> as the host sent it and as the terminal received it. A card whose Application Interchange Profile does not announce issuer authentication gets the ARPC inside the second GENERATE AC instead. Such a card reports a failed check in its own verification results, inside <code>9F10</code>, and this bit stays at zero.</td></tr>
-        <tr><td><strong>Script processing failed</strong>, before or after the final GENERATE AC</td><td data-label="Possible cause">The card rejected a script command: a wrong MAC, a wrong script key, or a command the card does not allow in its current state.</td><td data-label="What to check">The issuer script results that the terminal reports, and the script keys on the issuer host.</td></tr>
-      </tbody>
-    </table>
-  </div>
-
-  <h2>Where this comes from</h2>
-  <p>The EMV Integrated Circuit Card Specifications for Payment Systems, version 4.4 of October 2022:</p>
-  <ul>
-    <li>Book 3, Annex C5, Table 46: the names and positions of the TVR bits.</li>
-    <li>Book 3, sections 10.3 to 10.7: offline data authentication, processing restrictions, cardholder verification, terminal risk management and terminal action analysis, with the rules for setting the bits and for comparing them with the action codes. Section 10.10: issuer script processing.</li>
-    <li>Book 3, revision log: the Specification Bulletins that version 4.4 took in.</li>
-    <li>Book 4, Annex A2: the Terminal Capabilities.</li>
-  </ul>
-  <p>For contactless: EMV Contactless Specifications for Payment Systems, Book C-2, Kernel 2 Specification, for the relay resistance bits. All of these are published by <a href="https://www.emvco.com/specifications/">EMVCo</a>.</p>
+  <p>Other versions of the kernels, the bulletins published since, and the rules of card schemes and acquirers are outside its scope. Check the ones that apply to the system you are looking at.</p>
 
   <aside class="cta">
-    <p><strong>Have the whole chip data block?</strong> Paste the TLV from field 55 or from a terminal log and get every tag named, with the TVR, TSI, AIP and CVM Results taken apart bit by bit.</p>
+    <p><strong>Have a TVR inside a chip data block?</strong> Try it with test data: the EMV TLV decoder names the data objects it knows and takes the TVR, TSI, AIP and CVM Results apart bit by bit.</p>
     <div class="actions"><a class="btn primary big" href="{{root}}emv-tlv-decoder/#sample=auth">Open the EMV TLV decoder</a> <a class="btn big" href="{{root}}iso8583-parser/#sample=emv">See it inside ISO 8583</a></div>
   </aside>

@@ -1,5 +1,5 @@
 // The small decoder inside the guide to EMV tag 95. It reads a TVR with the same table as the EMV TLV decoder.
-import { relayResistanceStatus, tvrBits } from '../lib/emv-tags.js';
+import { relayResistanceStatus, tvrBits, tvrWarnings } from '../lib/emv-tags.js';
 import { hexToBytes } from '../lib/hex.js';
 import { $, debounce, h, notice } from './ui.js';
 
@@ -22,7 +22,8 @@ function render() {
     return output.replaceChildren(notice('warn', `A TVR is five bytes, which is ten hex digits. This value has ${bytes.length} byte${bytes.length === 1 ? '' : 's'}.`));
   }
   const kernel2 = profile.value === 'kernel2';
-  const set = tvrBits(bytes, kernel2 ? 'kernel2' : 'contact');
+  const reading = kernel2 ? 'kernel2' : 'contact';
+  const set = tvrBits(bytes, reading);
   const count = [...bytes].reduce((sum, b) => sum + b.toString(2).replace(/0/g, '').length, 0);
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0').toUpperCase());
   const rows = hex.map((value, i) => {
@@ -42,6 +43,8 @@ function render() {
     );
   });
   output.replaceChildren(
+    // Remarks on a value that does not fit the chosen reading. The table below still shows every set bit.
+    ...tvrWarnings(bytes, reading).map((text) => notice('warn', text)),
     h(
       'div',
       { class: 'table-wrap full', tabindex: '0', role: 'region', 'aria-label': 'Decoded TVR' },

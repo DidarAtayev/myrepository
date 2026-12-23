@@ -50,7 +50,7 @@
   <h3>The page says “Balance check not done”</h3>
   <p>The converter could not compare the balances, and the reason is printed next to the message: the file gives no opening or no closing balance, or the two are in different currencies. The rows are exported all the same. What you do not have is the proof that none is missing, so compare the number of entries with the bank’s own statement.</p>
   <h3>Letters with accents come out wrong</h3>
-  <p>The converter reads files saved as UTF-8 or as Windows-1252, the two encodings banks normally use for these files. If accented letters still come out wrong, open the file in a text editor, save it as UTF-8 and convert it again.</p>
+  <p>A file saved as UTF-8 is read as it is. For any other file, the line under the box says how it was read: nothing in such a file names its encoding, so it is first shown as Windows-1252. If accented or Cyrillic letters come out wrong, choose the encoding the file was saved in from the list next to that line, for example Windows-1251, and the same file is read again.</p>
 
   <h2>Can I do it with Excel formulas instead?</h2>
   <p>For one line, yes. For a whole statement it is fragile: in a <code>:61:</code> line the entry date and the funds code are optional, the debit or credit mark is one letter or two, and the amount has no fixed length, so a formula that cuts at fixed positions breaks on the first line that differs. Descriptions in <code>:86:</code> can also run over several lines. A converter that knows the format handles these cases, and it tells you when a statement does not balance instead of quietly giving you an incomplete table.</p>

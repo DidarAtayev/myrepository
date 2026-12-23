@@ -67,6 +67,10 @@ export const tools = [
         'The converter does not guess. A statement line it cannot read is quoted above the result and left out, and the download button then says that the CSV is incomplete. A date that does not exist, such as 30 February, is copied as the file has it, with a warning. Balances in two different currencies are never compared.',
       ],
       [
+        'The letters in my statement come out wrong. What do I do?',
+        'Open the file with “Open file…”, or drop it on the box. The line under the box says how the file was read. A file that is not UTF-8 and does not name its encoding is shown as Windows-1252, and the line says that this is an assumption. Choose the encoding the file was saved in, for example Windows-1251 or CP866 for Cyrillic text, and the same file is read again. The CSV is always written as UTF-8.',
+      ],
+      [
         'Can I convert a file with several statements?',
         'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter. Statements that follow each other with nothing in between are kept apart too: each one starts at its own :20: line. A file that mixes statements with and without SWIFT headers is read in full. When the same statement is in the file twice, or the pages of one statement do not meet, the page says so.',
       ],
@@ -216,11 +220,11 @@ export const tools = [
       ],
       [
         'Is it safe to paste card data here?',
-        'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS.',
+        'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS. Before you show a result to someone else, tick “Mask card data”: the text in the box is hidden, a card number keeps only its first six and last four digits, and track data, cardholder names and PIN data are hidden.',
       ],
       [
         'Which version of EMV do the bit names follow?',
-        'Version 4.4 of October 2022: Book 3 for the TVR, the TSI, the Application Interchange Profile and the CVM codes, Book 4 for the Terminal Capabilities. This includes the bits for XDA and for biometric verification that older decoders show as reserved. The last four bits of TVR byte 5 mean one thing on a contact chip and another in contactless Kernel 2, so for those bits the decoder gives both readings.',
+        'Version 4.4 of October 2022: Book 3 for the TVR, the TSI, the Application Interchange Profile and the CVM codes, Book 4 for the Terminal Capabilities. This includes the bits for XDA and for biometric verification that older decoders show as reserved. Contactless Kernel 2 (Book C-2, version 2.10) reads some bits of the TVR differently, and the data does not say which kind of transaction it comes from, so for those bits the decoder gives both readings.',
       ],
       [
         'A tag is shown as unknown. Why?',
@@ -252,7 +256,7 @@ export const tools = [
       ],
       [
         'Is it safe to paste real messages?',
-        'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block: prefer test traffic, and mask live data before you share a screenshot.',
+        'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block, so prefer test traffic. Before you share your screen or take a screenshot, tick “Mask card data”: the text in the box is hidden, a card number keeps only its first six and last four digits, and track data, cardholder names and the PIN block are hidden. Private fields (48, 60–63, 120–127) are shown as they are, except that a card number the message states elsewhere is masked there too.',
       ],
     ],
   },
@@ -321,11 +325,11 @@ export const guides = [
     slug: 'emv-tag-95-tvr',
     draft: true,
     title: 'EMV tag 95 (TVR) explained, bit by bit',
-    lead: 'The Terminal Verification Results are five bytes in which a payment terminal notes what failed, was skipped or was unusual in a chip transaction. Decode your own value, then read what every bit means and how it leads to approve, decline or go online.',
+    lead: 'The Terminal Verification Results are five bytes in which a payment terminal records the checks, choices and exceptions of a chip transaction. Decode your own value, then read what every bit means on a contact chip and in contactless Kernel 2.',
     description:
-      'What EMV tag 95, the Terminal Verification Results, means: every bit of EMV 4.4 with the rule that sets it, byte 5 in contactless Kernel 2, common values such as 0000008000 and 8000048000, how the TVR is compared with the action codes, and a decoder for your own value.',
+      'What EMV tag 95, the Terminal Verification Results, means: every bit of EMV 4.4 with the rule that sets it, the differences in contactless Kernel 2 version 2.10, values to try such as 0000008000 and 8000048000, how the TVR is compared with the action codes, and a decoder for your own value.',
     about: 'EMV · tag 95',
-    answers: 'What every TVR bit means, and why a transaction went online or was declined',
+    answers: 'What every TVR bit means, and what it can and cannot tell you about a transaction',
     tools: ['emv-tlv-decoder', 'iso8583-parser'],
     script: 'guide-tvr',
     caveat: 'Card schemes, contactless kernels and processors add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
@@ -383,6 +387,16 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    release: 4,
+    date: '2026-12-24',
+    title: 'Masked card data, a choice of file encoding, and Kernel 2 in the TVR',
+    items: [
+      'ISO 8583 parser and EMV TLV decoder: a new switch, “Mask card data”. While it is on, the text in the box is hidden, a card number keeps only its first six and last four digits, and track data beyond the expiry date and service code, cardholder names and PIN data are hidden. A card number that the message repeats in another field is masked there too.',
+      'Every tool that opens a file: a line under the box now says how the file was read, and you can read the same file again in another encoding, among them Windows-1251, CP866 and KOI8-R for Cyrillic text. A file that is not UTF-8 and does not name its encoding is no longer taken for Windows-1252 without a word.',
+      'EMV TLV decoder and ISO 8583 parser: tag 95 and the action codes name both readings wherever contact chip (EMV 4.4) and contactless Kernel 2 (Book C-2, version 2.10) differ. That is now also the case for byte 3 bit 3 and for the bits of bytes 1 to 4 that Kernel 2 reserves, and no longer only for the last four bits of byte 5.',
+    ],
+  },
   {
     release: 3,
     date: '2026-12-24',

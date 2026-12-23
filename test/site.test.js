@@ -135,6 +135,15 @@ test('the guide to EMV tag 95 names every TVR bit as the decoder does', async ()
   // Contactless Kernel 2: the two flags and the four values of the status.
   const kernel2 = tvrBits(new Uint8Array([0, 0, 0, 0, 0x0c]), 'kernel2').map((b) => b.label);
   for (const label of [...kernel2, ...[0, 1, 2].map(relayResistanceStatus)]) assert.equal(guide.includes(`<td>${label}</td>`), true, label);
+  // And the places in bytes 1 to 4 where it differs: the table of differences has a row for every one of them.
+  const differs = tvrBits(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0]), 'kernel2').filter((b, i) => b.label !== contact[i].label);
+  assert.deepEqual(differs.map((b) => `${b.byte}.${b.bit}`), ['1.2', '1.1', '2.2', '2.1', '3.3', '3.2', '3.1', '4.3', '4.2', '4.1']);
+  for (const where of ['Byte 1, bits 2–1', 'Byte 2, bits 3–1', 'Byte 3, bit 3', 'Byte 3, bits 2–1', 'Byte 4, bits 3–1', 'Byte 5, bits 4–1']) assert.equal(guide.includes(`<td class="nowrap">${where}</td>`), true, where);
+  assert.equal(guide.includes('<td data-label="Kernel 2">Online PIN entered</td>'), true);
+  // Every value on a button is explained in the table of values to try.
+  const buttons = [...guide.matchAll(/data-tvr="([0-9A-F]{10})"/g)].map((m) => m[1]);
+  assert.equal(buttons.length >= 4, true);
+  for (const value of buttons) assert.equal(guide.includes(`<td class="mono nowrap">${value}</td>`), true, value);
 
   // The switch in the article offers the readings the decoder knows, under the same names.
   for (const [value, name] of Object.entries(TVR_PROFILES)) assert.equal(guide.includes(`<option value="${value}">${name}</option>`), true, name);
