@@ -5,6 +5,9 @@ export const site = {
   // The name follows the domain, payfiletools.com.
   name: 'Pay File Tools',
   tagline: 'Read, check and convert payment messages and bank files in your browser',
+  // The heading of the home page, one line of it per entry, and the line under it.
+  headline: ['Convert bank statements.', 'Decode payment messages.'],
+  promise: 'Free. No account. No file uploads.',
   description:
     'Free browser-based tools for payment messages and bank files: SWIFT MT parser, MT940 and camt.053 to CSV converters, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser. Nothing is uploaded.',
   // Absolute site address without a trailing slash; canonical links and the sitemap use it.
@@ -15,6 +18,17 @@ export const site = {
   contact: 'hello@payfiletools.com',
   // The year the site opened, for the copyright line.
   since: 2026,
+};
+
+// The site mark: a letter P cut like a sheet with a folded corner, with statement lines in it.
+// `full` is drawn on a 64 by 64 grid, for the page header, the large icons and the link picture.
+// `small` is drawn on a 32 by 32 grid with plainer lines, for the icon in a browser tab; the file
+// src/assets/icon.svg holds the same outline. After a change, run `node scripts/make-images.mjs`.
+export const mark = {
+  full: 'M4 4H46L60 18V34L48 46H22V56L4 62ZM14 15V21H32V15ZM37 15V21H44V15ZM14 29V35H32V29ZM37 29V35H46V29Z',
+  small: 'M2 2H23L30 9V17L24 23H11V28L2 31ZM7 7V10H22V7ZM7 14V17H22V14Z',
+  blue: '#1a3fd0',
+  blueOnDark: '#9db0ff',
 };
 
 export const groups = [
@@ -396,6 +410,7 @@ export const updates = [
       'The same two tools say more plainly that masking is partial: private fields and proprietary data objects are shown as they are.',
       'MT940 and camt.053 converters: when the encoding of an opened file is not certain, a warning with a button to the list of encodings now stands next to the CSV buttons. On a phone the line under the input box was off screen by the time the result appeared.',
       'EMV TLV decoder: the page no longer says that every tag is named, and its example of an amount says that the value is in minor units of a currency given elsewhere.',
+      'A new mark for the site, and a shorter top of the home page with a link that opens the sample statement in the converter.',
     ],
   },
   {

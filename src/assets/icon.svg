@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#111418"/><path d="M6 9h20" stroke="#fff" stroke-width="3"/><path d="M6 13h20M6 18h13M6 23h17" stroke="#fff" stroke-width="1.6"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" role="img">
+<title>Pay File Tools</title>
+<style>path{fill:#1a3fd0}@media(prefers-color-scheme:dark){path{fill:#9db0ff}}</style>
+<path fill="#1a3fd0" fill-rule="evenodd" d="M2 2H23L30 9V17L24 23H11V28L2 31ZM7 7V10H22V7ZM7 14V17H22V14Z"/>
+</svg>

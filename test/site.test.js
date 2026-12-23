@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { guides, pages as sitePages, site, tools, updates } from '../site.config.mjs';
+import { guides, mark, pages as sitePages, site, tools, updates } from '../site.config.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -151,7 +151,9 @@ test('the guide to EMV tag 95 names every TVR bit as the decoder does', async ()
 
 test('every page shows a picture when its link is shared, and has the icons', () => {
   for (const page of pages) {
-    assert.equal(page.html.includes('<meta property="og:image" content="https://example.test/assets/og.png">'), true, `${page.name}: picture`);
+    // The number in the address goes up with the picture: sites that show links keep the old one by its address.
+    assert.match(page.html, /<meta property="og:image" content="https:\/\/example\.test\/assets\/og\.png\?v=\d+">/, `${page.name}: picture`);
+    assert.match(page.html, /<meta property="og:image:alt" content="Pay File Tools: Convert bank statements\. Decode payment messages\. Files stay in your browser\.">/, `${page.name}: what the picture shows`);
     assert.equal(page.html.includes('<meta name="twitter:card" content="summary_large_image">'), true, `${page.name}: large picture`);
     for (const rel of ['icon', 'apple-touch-icon', 'manifest']) assert.match(page.html, new RegExp(`<link rel="${rel}" href="[^"]+"`), `${page.name}: ${rel}`);
   }
@@ -228,4 +230,45 @@ test('a masked input box is taken off the page, not hidden by its colour', async
     assert.match(page, /Use test data\. “Mask card data” hides the text you pasted and masks selected card fields/, slug);
     assert.match(page, /id="mask"/, slug);
   }
+});
+
+test('the top of the home page shows the figures of the sample that its link loads', async () => {
+  const { parseStatements } = await import('../src/js/lib/swift-mt.js');
+  const { MT940 } = await import('../src/js/samples.js');
+  const [statement] = parseStatements(MT940).statements;
+  const home = pages.find((p) => p.name === 'index.html').html;
+  const top = home.slice(home.indexOf('<section class="hero">'), home.indexOf('<div id="tools">'));
+  assert.match(top, /<a class="hero-try" href="mt940-to-csv\/#sample=mt940">/);
+  const spaced = (amount) => amount.replace(/\B(?=(\d{3})+\.)/g, ' ');
+  assert.equal(top.includes(`<strong>${spaced(statement.opening.amount)}</strong>`), true, 'opening balance');
+  assert.equal(top.includes(`<strong>${spaced(statement.closing.amount)}</strong>`), true, 'closing balance');
+  assert.equal(top.includes(`${statement.transactions.length} ENTRIES · ${statement.currency}`), true, 'entries and currency');
+  // One heading, and all the tools still listed below it.
+  assert.equal(home.match(/<h1[ >]/g).length, 1);
+  for (const tool of tools) assert.equal(home.includes(`href="${tool.slug}/"`), true, tool.slug);
+});
+
+test('the menu marks the page or the part of the site that is open', () => {
+  const marked = (name) => {
+    const html = pages.find((p) => p.name === name).html;
+    const nav = html.slice(html.indexOf('<nav aria-label="Main">'), html.indexOf('</nav>'));
+    return [...nav.matchAll(/<a href="[^"]*" aria-current="(\w+)">([^<]+)<\/a>/g)].map((m) => `${m[2]}=${m[1]}`).join(',');
+  };
+  assert.equal(marked('index.html'), 'All tools=page');
+  assert.equal(marked(join('guides', 'index.html')), 'Guides=page');
+  assert.equal(marked(join('guides', guides.find((g) => !g.draft).slug, 'index.html')), 'Guides=true');
+  assert.equal(marked(join('about', 'index.html')), 'About=page');
+  assert.equal(marked(join('privacy', 'index.html')), 'Privacy=page');
+  assert.equal(marked(join(tools[0].slug, 'index.html')), '');
+});
+
+test('the mark in the page header and the icon of a browser tab are the outlines in the site config', () => {
+  for (const page of pages) {
+    assert.equal(page.html.includes(`<path fill-rule="evenodd" d="${mark.full}"/>`), true, page.name);
+    // The name of the site is written once next to the mark, and the mark itself is not read out.
+    assert.match(page.html, /<a class="brand" href="[^"]*"><svg class="mark" aria-hidden="true"[^>]*>.*?<\/svg>Pay File Tools<\/a>/s, page.name);
+  }
+  const icon = readFileSync(join(ROOT, 'src', 'assets', 'icon.svg'), 'utf8');
+  assert.equal(icon.includes(`d="${mark.small}"`), true);
+  assert.equal(icon.includes(mark.blue) && icon.includes(mark.blueOnDark), true);
 });

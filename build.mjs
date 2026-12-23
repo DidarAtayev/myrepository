@@ -1,8 +1,11 @@
 // Static site generator: turns site.config.mjs + src/ into dist/.
 // No dependencies; run with `node build.mjs` (SITE_URL overrides the address in site.config.mjs).
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { groups, guides as allGuides, pages, site, tools, updates } from './site.config.mjs';
+import { groups, guides as allGuides, mark, pages, site, tools, updates } from './site.config.mjs';
 import { listIbanCountries } from './src/js/lib/iban.js';
+import { groupDigits } from './src/js/lib/money.js';
+import { parseStatements } from './src/js/lib/swift-mt.js';
+import { MT940 } from './src/js/samples.js';
 
 // A guide marked `draft: true` is not part of the site: no page, no entry in a list, no line in
 // the sitemap. DRAFTS=1 builds it as well, for reading it before it is published.
@@ -24,10 +27,24 @@ const longDate = (iso) =>
 const LAST_YEAR = Number(updates[0].date.slice(0, 4));
 const COPYRIGHT_YEARS = LAST_YEAR > site.since ? `${site.since}–${LAST_YEAR}` : String(site.since);
 
-// The site mark: a sheet with a heading rule and three lines, the same drawing as the icon.
-const MARK = '<svg class="mark" aria-hidden="true" width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32"/><path class="heavy" d="M6 9h20"/><path d="M6 13h20M6 18h13M6 23h17"/></svg>';
+// The site mark, drawn in the colour of the text around it. Its outline is in site.config.mjs.
+const MARK = `<svg class="mark" aria-hidden="true" focusable="false" width="32" height="32" viewBox="0 0 64 64"><path fill-rule="evenodd" d="${mark.full}"/></svg>`;
+
+// The picture shown when a link to the site is shared. Sites that show links keep a copy of the
+// picture by its address, so the number goes up when the picture changes.
+const COVER = 'assets/og.png?v=2';
+const COVER_ALT = `${site.name}: ${site.headline.join(' ')} Files stay in your browser.`;
+
+// Which entry of the main menu a page belongs to, from its path. The value is what aria-current
+// says: "page" on the entry's own page, "true" on a page below it.
+function menuState(path) {
+  const at = (prefix) => (path === prefix ? 'page' : path.startsWith(prefix) ? 'true' : null);
+  return { tools: path === '' ? 'page' : null, guides: at('guides/'), about: at('about/'), privacy: at('privacy/') };
+}
+const current = (state) => (state ? ` aria-current="${state}"` : '');
 
 function layout({ path, root, title, description, body, script, structured = [], type = 'website' }) {
+  const menu = menuState(path);
   const canonical = site.url ? `${site.url}/${path}` : null;
   return `<!doctype html>
 <html lang="${site.lang}">
@@ -42,7 +59,7 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n` : ''}<meta pro
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="${type}">
 ${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<meta property="og:site_name" content="${esc(site.name)}">
-${site.url ? `<meta property="og:image" content="${esc(site.url)}/assets/og.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="${esc(`${site.name}: ${site.tagline}`)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+${site.url ? `<meta property="og:image" content="${esc(site.url)}/${COVER}">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="${esc(COVER_ALT)}">\n<meta name="twitter:image:alt" content="${esc(COVER_ALT)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101317" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="${root}favicon.ico" sizes="32x32">
 <link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
@@ -59,10 +76,10 @@ ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script
   <div class="wrap">
     <a class="brand" href="${root || './'}">${MARK}${esc(site.name)}</a>
     <nav aria-label="Main">
-      <a href="${root || './'}#tools">All tools</a>
-      <a href="${root}guides/">Guides</a>
-      <a href="${root}about/">About</a>
-      <a href="${root}privacy/">Privacy</a>
+      <a href="${root || './'}#tools"${current(menu.tools)}>All tools</a>
+      <a href="${root}guides/"${current(menu.guides)}>Guides</a>
+      <a href="${root}about/"${current(menu.about)}>About</a>
+      <a href="${root}privacy/"${current(menu.privacy)}>Privacy</a>
     </nav>
   </div>
 </header>
@@ -190,17 +207,24 @@ ${toolTable(items, '', { head: i === 0 })}
     })
     .join('\n');
 
+  // The figures in the top block are read from the sample that its link loads, so the two cannot differ.
+  const [statement] = parseStatements(MT940).statements;
+  const money = (amount) => `${groupDigits(amount.split('.')[0]).join(' ')}.${amount.split('.')[1]}`;
+  const entries = statement.transactions.length;
+
   const body = `<section class="hero">
   <div class="hero-text">
-    <h1>${esc(site.tagline)}</h1>
-    <p class="lead">Free tools for people who work with payments<span class="more">: bank statements to spreadsheets, SWIFT and ISO 20022 messages in plain words, card messages decoded field by field</span>.</p>
+    <h1>${site.headline.map((line) => `<span>${esc(line)}</span>`).join(' ')}</h1>
+    <p class="lead">${esc(site.promise)}</p>
   </div>
-  <dl class="facts">
-    <div><dt>Runs on</dt><dd>your device</dd></div>
-    <div><dt>Uploads</dt><dd>none</dd></div>
-    <div><dt>Account</dt><dd>not needed</dd></div>
-    <div><dt>Price</dt><dd>free</dd></div>
-  </dl>
+  <a class="hero-try" href="mt940-to-csv/#sample=mt940">
+    <span class="hero-figures" aria-hidden="true">
+      <span><b>MT${esc(statement.mt)}</b><b>${entries} ${entries === 1 ? 'ENTRY' : 'ENTRIES'} · ${esc(statement.currency)}</b></span>
+      <span>Opening balance <strong>${esc(money(statement.opening.amount))}</strong></span>
+      <span>Closing balance <strong>${esc(money(statement.closing.amount))}</strong></span>
+    </span>
+    <span class="hero-action">Try a sample statement <span aria-hidden="true">→</span></span>
+  </a>
 </section>
 <div id="tools">
 ${sections}

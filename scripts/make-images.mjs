@@ -1,61 +1,45 @@
-// Draws the picture files of the site from its own mark, fonts and tagline:
+// Draws the picture files of the site from its own mark, fonts and home page heading:
 //   src/assets/og.png                the picture shown when a link to the site is shared
 //   src/assets/apple-touch-icon.png  the icon for a phone's home screen
 //   src/assets/icon-192.png, icon-512.png, favicon.ico
 // The results are kept in the repository, so the site builds without this script. Run it again
-// only when the mark, the name or the tagline changes: `node scripts/make-images.mjs`.
+// only when the mark, the name or the heading changes: `node scripts/make-images.mjs`.
 // It needs Playwright with Chromium, which is not a dependency of the site.
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { site } from '../site.config.mjs';
+import { mark, site } from '../site.config.mjs';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const ASSETS = new URL('../src/assets/', import.meta.url);
 const font = (name) => new URL(`fonts/${name}.woff2`, ASSETS).href;
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" fill="#111418"/><path d="M6 9h20" stroke="#fff" stroke-width="3"/><path d="M6 13h20M6 18h13M6 23h17" stroke="#fff" stroke-width="1.6"/></svg>';
-
-const FACTS = [
-  ['Runs on', 'your device'],
-  ['Uploads', 'none'],
-  ['Account', 'not needed'],
-  ['Price', 'free'],
-];
-const FORMATS = ['MT940', 'camt.053', 'MT103', 'pacs.008', 'IBAN', 'EMV TLV', 'ISO 8583'];
+const svg = (path, box, fill) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${box} ${box}"><path fill="${fill}" fill-rule="evenodd" d="${path}"/></svg>`;
 
 const og = `<!doctype html><meta charset="utf-8"><style>
 @font-face { font-family: Plex; font-weight: 400; src: url('${font('ibm-plex-sans-latin-400-normal')}'); }
 @font-face { font-family: Plex; font-weight: 600; src: url('${font('ibm-plex-sans-latin-600-normal')}'); }
-@font-face { font-family: PlexMono; font-weight: 400; src: url('${font('ibm-plex-mono-latin-400-normal')}'); }
 @font-face { font-family: PlexMono; font-weight: 500; src: url('${font('ibm-plex-mono-latin-500-normal')}'); }
 * { box-sizing: border-box; margin: 0; }
-body { width: 1200px; height: 630px; background: #fff; color: #111418; font-family: Plex, sans-serif; }
-.sheet { height: 100%; padding: 52px 72px 50px; display: flex; flex-direction: column; }
-.head { display: flex; align-items: center; justify-content: space-between; }
-.brand { display: flex; align-items: center; gap: 18px; font-size: 32px; font-weight: 600; }
-.brand svg { width: 42px; height: 42px; }
-.site { font-family: PlexMono, monospace; font-size: 24px; color: #1a3fd0; }
-.rule { margin-top: 24px; height: 7px; border-top: 5px solid #111418; border-bottom: 1px solid #111418; }
-h1 { margin-top: 44px; font-size: 62px; line-height: 1.08; font-weight: 600; letter-spacing: -0.015em; max-width: 1010px; text-wrap: balance; }
-.formats { margin-top: 30px; font-family: PlexMono, monospace; font-size: 24px; color: #41474f; }
-.formats span + span::before { content: '·'; margin: 0 14px; color: #8a9098; }
-.facts { margin-top: auto; display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #111418; border-bottom: 1px solid #111418; font-family: PlexMono, monospace; }
-.facts div { padding: 16px 0 15px; }
-.facts div + div { padding-left: 26px; border-left: 1px solid #d5d8dc; }
-.facts dt { font-size: 17px; letter-spacing: 0.08em; text-transform: uppercase; color: #5b626b; }
-.facts dd { margin-top: 3px; font-size: 26px; font-weight: 500; }
+body { width: 1200px; height: 630px; padding: 55px 70px 56px; display: flex; flex-direction: column; justify-content: space-between; background: #fff; color: #111418; font-family: Plex, sans-serif; }
+.head, .foot { display: flex; align-items: center; justify-content: space-between; }
+.head { padding-bottom: 24px; border-bottom: 3px solid #111418; }
+.brand { display: flex; align-items: center; gap: 18px; font-size: 42px; font-weight: 600; letter-spacing: -0.03em; }
+.brand svg { width: 72px; height: 72px; }
+.site, .formats { font-family: PlexMono, monospace; font-weight: 500; color: ${mark.blue}; }
+.site { font-size: 25px; }
+h1 { font-size: 81px; line-height: 1.08; font-weight: 600; letter-spacing: -0.045em; white-space: nowrap; }
+h1 span { display: block; }
+.foot { padding-top: 28px; border-top: 2px solid #111418; font-size: 31px; color: #41474f; }
+.formats { font-size: 23px; }
 </style>
-<div class="sheet">
-  <div class="head"><div class="brand">${MARK}${esc(site.name)}</div><div class="site">${esc(new URL(site.url).host)}</div></div>
-  <div class="rule"></div>
-  <h1>${esc(site.tagline)}</h1>
-  <p class="formats">${FORMATS.map((f) => `<span>${esc(f)}</span>`).join('')}</p>
-  <dl class="facts">${FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-</div>`;
+<div class="head"><div class="brand">${svg(mark.full, 64, mark.blue)}${esc(site.name)}</div><div class="site">${esc(new URL(site.url).host)}</div></div>
+<h1>${site.headline.map((line) => `<span>${esc(line)}</span>`).join('')}</h1>
+<div class="foot">Files stay in your browser.<span class="formats">MT940 · ISO 20022 · SWIFT · EMV</span></div>`;
 
 // An .ico file is a small directory followed by the pictures, which may be PNG files as they are.
 function ico(pngs) {
@@ -86,16 +70,26 @@ try {
   await page.evaluate(() => document.fonts.ready);
   await page.screenshot({ path: fileURLToPath(new URL('og.png', ASSETS)) });
 
-  const icon = async (size) => {
+  // An icon for a home screen: the mark in white on a blue square. A phone may cut the square to a
+  // circle or round its corners, so the mark keeps to the middle of it.
+  const tile = async (size) => {
     await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<style>* { margin: 0 } svg { display: block; width: ${size}px; height: ${size}px }</style>${MARK}`);
+    await page.setContent(
+      `<style>* { margin: 0 } body { width: ${size}px; height: ${size}px; display: grid; place-items: center; background: ${mark.blue} } svg { width: 62.5%; height: 62.5% }</style>${svg(mark.full, 64, '#fff')}`,
+    );
     return page.screenshot({ clip: { x: 0, y: 0, width: size, height: size } });
   };
-  await writeFile(new URL('apple-touch-icon.png', ASSETS), await icon(180));
-  await writeFile(new URL('icon-192.png', ASSETS), await icon(192));
-  await writeFile(new URL('icon-512.png', ASSETS), await icon(512));
+  // An icon for a browser tab: the plainer mark in blue, with nothing behind it.
+  const tab = async (size) => {
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(`<style>* { margin: 0 } svg { display: block; width: ${size}px; height: ${size}px }</style>${svg(mark.small, 32, mark.blue)}`);
+    return page.screenshot({ clip: { x: 0, y: 0, width: size, height: size }, omitBackground: true });
+  };
+  await writeFile(new URL('apple-touch-icon.png', ASSETS), await tile(180));
+  await writeFile(new URL('icon-192.png', ASSETS), await tile(192));
+  await writeFile(new URL('icon-512.png', ASSETS), await tile(512));
   const small = [];
-  for (const size of [16, 32, 48]) small.push({ size, data: await icon(size) });
+  for (const size of [16, 32, 48]) small.push({ size, data: await tab(size) });
   await writeFile(new URL('favicon.ico', ASSETS), ico(small));
 } finally {
   await browser.close();
