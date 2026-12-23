@@ -48,3 +48,12 @@ test('country table is complete and consistent', () => {
   assert.ok(all.length >= 80);
   for (const c of all) assert.ok(c.length >= 15 && c.length <= 34, `${c.code} length ${c.length}`);
 });
+
+test('follows the registry for Brazil, where the bank code can hold letters', () => {
+  // The example of the IBAN registry (release 103): a letter in the bank code, a letter as account type.
+  assert.equal(validateIban('BR66 9999 9A03 0000 1000 9795 493C 1').valid, true);
+  // An IBAN issued under the earlier, all-digit rule is as valid as before.
+  assert.equal(validateIban('BR1800360305000010009795493C1').valid, true);
+  assert.equal(validateIban('BR6799999A03000010009795493C1').valid, false);
+  assert.equal(listIbanCountries().find((c) => c.code === 'BR').structure, '8!c5!n10!n1!c1!c');
+});

@@ -1,4 +1,5 @@
-import { creditTransferSummaries, elementName, groupHeaderSummary, identifyMessage } from '../lib/iso20022.js';
+import { isRealDate } from '../lib/dates.js';
+import { creditTransferSummaries, elementName, groupHeaderSummary, identifyMessage, transactionCountNote } from '../lib/iso20022.js';
 import { parseXml } from '../lib/xml.js';
 import { CAMT053, PACS008 } from '../samples.js';
 import { h, kvTable, notice, show, stats, wireInput } from './ui.js';
@@ -9,16 +10,24 @@ function countNodes(node) {
   return 1 + node.children.reduce((n, c) => n + countNodes(c), 0);
 }
 
+/** A value that is written as a date but names no day of the calendar, such as 2026-02-30. */
+function noSuchDay(value) {
+  const m = /^(\d{4}-\d{2}-\d{2})(T|Z|[+-]\d{2}:\d{2}|$)/.exec(value);
+  return m !== null && !isRealDate(m[1]);
+}
+
 function treeItem(node, budget, depth) {
   if (budget.left-- <= 0) return null;
   const name = elementName(node.local);
+  const value = node.children.length === 0 ? node.text.trim() : '';
   const attrs = Object.entries(node.attrs).filter(([k]) => k !== 'xmlns' && !k.startsWith('xmlns:') && !k.startsWith('xsi:'));
   const head = h(
     'span',
     { class: 'node-head' },
     h('span', { class: 'node-name' }, name ?? node.local),
     name ? h('span', { class: 'xml-tag' }, `<${node.local}>`) : null,
-    node.children.length === 0 && node.text.trim() !== '' ? h('span', { class: 'node-value' }, node.text.trim()) : null,
+    value !== '' ? h('span', { class: 'node-value' }, value) : null,
+    noSuchDay(value) ? h('span', { class: 'node-flag' }, 'not a real calendar date') : null,
     attrs.map(([k, v]) => h('span', { class: 'tagchip' }, `${k}: ${v}`)),
   );
   if (node.children.length === 0) return h('li', null, head);
@@ -45,12 +54,16 @@ function run(text) {
   }
   const message = identifyMessage(root);
   const header = groupHeaderSummary(root);
+  const count = transactionCountNote(root);
   const transfers = creditTransferSummaries(root);
   const total = countNodes(root);
   const budget = { left: MAX_NODES };
 
   show(
+    // A viewer that shows a tree seems to say that the file is in order, so what is not is said first.
+    (root.faults ?? []).map((fault) => notice('error', `This is not correct XML: ${fault} The tree shows the text as it stands, but a system that receives the file can refuse it.`)),
     message.id ? null : notice('warn', 'No ISO 20022 namespace found. The tree is shown, but the message type could not be identified.'),
+    count ? notice('warn', count) : null,
     stats([
       ['Message', message.id ?? 'unknown'],
       ['Type', message.title ?? '–'],

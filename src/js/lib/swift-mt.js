@@ -230,6 +230,32 @@ function subBlocks(text) {
   return [...text.matchAll(/\{([A-Z0-9]{3}):([^{}]*)\}/g)].map((m) => [m[1], m[2]]);
 }
 
+/**
+ * Reads the block that opens at `open` ("{1:", "{4:" ...). Returns { id, content, end }, where `end`
+ * is the position just after the block, or null when no block opens there.
+ */
+function blockAt(text, open) {
+  const m = /^\{([1-5]):/.exec(text.slice(open, open + 3));
+  if (!m) return null;
+  const id = Number(m[1]);
+  const contentStart = open + m[0].length;
+  if (id === 4) {
+    // The text block ends with "-}" on its own line; braces can appear inside narrative text.
+    const close = text.slice(contentStart).search(/(^|\n)-\}/);
+    const end = close === -1 ? text.length : contentStart + close;
+    const after = text.indexOf('-}', end);
+    return { id, content: text.slice(contentStart, end), end: after === -1 ? text.length : after + 2 };
+  }
+  let depth = 1;
+  let end = contentStart;
+  while (end < text.length && depth > 0) {
+    if (text[end] === '{') depth++;
+    else if (text[end] === '}') depth--;
+    end++;
+  }
+  return { id, content: text.slice(contentStart, depth === 0 ? end - 1 : end), end };
+}
+
 /** Reads top-level {n:...} blocks, honouring nested braces. */
 function readBlocks(text) {
   const blocks = [];
@@ -237,34 +263,26 @@ function readBlocks(text) {
   while (i < text.length) {
     const open = text.indexOf('{', i);
     if (open === -1) break;
-    const m = text.slice(open).match(/^\{([1-5]):/);
-    if (!m) {
+    const block = blockAt(text, open);
+    if (!block) {
       i = open + 1;
       continue;
     }
-    const id = Number(m[1]);
-    const contentStart = open + m[0].length;
-    let end;
-    if (id === 4) {
-      // The text block ends with "-}" on its own line; braces can appear inside narrative text.
-      const close = text.slice(contentStart).search(/(^|\n)-\}/);
-      end = close === -1 ? text.length : contentStart + close;
-      blocks.push({ id, content: text.slice(contentStart, end) });
-      const after = text.indexOf('-}', end);
-      i = after === -1 ? text.length : after + 2;
-      continue;
-    }
-    let depth = 1;
-    end = contentStart;
-    while (end < text.length && depth > 0) {
-      if (text[end] === '{') depth++;
-      else if (text[end] === '}') depth--;
-      end++;
-    }
-    blocks.push({ id, content: text.slice(contentStart, depth === 0 ? end - 1 : end) });
-    i = end;
+    blocks.push({ id: block.id, content: block.content });
+    i = block.end;
   }
   return blocks;
+}
+
+/** Where the message that starts with "{1:" ends: just after the last of its blocks. */
+function envelopeEnd(text) {
+  let end = 0;
+  for (;;) {
+    const gap = /^\s*/.exec(text.slice(end, end + 200))[0].length;
+    const block = blockAt(text, end + gap);
+    if (!block) return end;
+    end = block.end;
+  }
 }
 
 /** Splits the text block into fields. Continuation lines belong to the field above them. */
@@ -413,20 +431,31 @@ function decodeField(tag, value) {
   }
 }
 
-/** Splits pasted text into individual messages (a file can hold several statements). */
+/**
+ * Splits pasted text into individual messages (a file can hold several statements). A message is
+ * either a FIN message with its header blocks ("{1:...}{2:...}{4:...-}") or a bare list of fields;
+ * a file that holds both kinds gives up every one of them, in the order of the file.
+ */
 export function splitMessages(input) {
   const text = String(input).replace(/\r\n?/g, '\n').replace(/^\uFEFF/, '').replace(/[\u0001\u0003]/g, '');
-  if (/\{1:/.test(text)) {
-    return text
-      .split(/(?=\{1:)/)
-      .map((s) => s.trim())
-      .filter((s) => s.startsWith('{1:'));
-  }
   // Bare field lists: statements are usually separated by a line holding only "-".
-  return text
-    .split(/\n-\s*(?=\n|$)/)
-    .map((s) => s.trim())
-    .filter((s) => /(^|\n):\d{2}[A-Z]?:/.test(s));
+  const bare = (part) =>
+    part
+      .split(/(?:^|\n)-[ \t]*(?=\n|$)/)
+      .map((s) => s.trim())
+      .filter((s) => /(^|\n):\d{2}[A-Z]?:/.test(s));
+  const messages = [];
+  for (const piece of text.split(/(?=\{1:)/)) {
+    if (!piece.startsWith('{1:')) {
+      messages.push(...bare(piece));
+      continue;
+    }
+    // Text that follows the last block of a FIN message is not part of it. Fields found there are
+    // a message of their own, so that a statement placed after a FIN message is not lost.
+    const end = envelopeEnd(piece);
+    messages.push(piece.slice(0, end).trim(), ...bare(piece.slice(end)));
+  }
+  return messages;
 }
 
 /**
@@ -549,6 +578,9 @@ export function parseStatements(input) {
         if (st.seen.has(opener) || (opener !== '60' && st.seen.has('60'))) close();
         st.seen.add(opener);
       }
+      // Only a :86: that comes straight after a :61: describes that line. One that follows a balance
+      // (:62F:, :64:, :65:) is a note on the whole statement and belongs to no line.
+      if (f.tag !== '61' && f.tag !== '86') last = null;
       switch (f.tag) {
         case '20':
           st.reference = f.value.trim();
@@ -561,11 +593,13 @@ export function parseStatements(input) {
           break;
         case '60F': case '60M':
           st.opening = parseBalance(f.value);
+          if (st.opening) st.opening.intermediate = f.tag === '60M';
           if (!st.opening) warnings.push(`${name()}: the opening balance "${head}" could not be read.`);
           else checkDate('date of the opening balance', st.opening.date, head);
           break;
         case '62F': case '62M':
           st.closing = parseBalance(f.value);
+          if (st.closing) st.closing.intermediate = f.tag === '62M';
           if (!st.closing) warnings.push(`${name()}: the closing balance "${head}" could not be read.`);
           else checkDate('date of the closing balance', st.closing.date, head);
           break;
@@ -591,14 +625,12 @@ export function parseStatements(input) {
           break;
         }
         case '86':
-          // :86: directly after a :61: describes that entry; otherwise it describes the statement.
           if (last) {
             last.info = f.value.replace(/\n/g, ' ').trim();
             last = null;
           }
           break;
         default:
-          last = null;
       }
     }
     close();
@@ -634,6 +666,28 @@ export function parseStatements(input) {
         st.balanced = check.balanced;
       }
     }
+  });
+
+  // What only shows when the statements of a file are put next to each other.
+  const said = (b) => `${b.credit ? '' : '-'}${b.amount} ${b.currency}`;
+  const content = (st) => JSON.stringify([st.opening, st.closing, st.transactions]);
+  statements.forEach((st, i) => {
+    if (!st.account) warnings.push(`Statement ${i + 1} does not name an account (:25:), so its rows have an empty account.`);
+    const before = statements[i - 1];
+    // A statement that opens with :60M: carries on from the page before it, so the two must meet.
+    if (before && before.account === st.account && st.opening?.intermediate && before.closing && said(before.closing) !== said(st.opening)) {
+      problems.push(
+        `Statement ${i + 1} opens with ${said(st.opening)} (:60M:, carried over from the page before), but statement ${i}, the page before it in this file, closes with ${said(before.closing)}. A page may be missing or out of order, so do not rely on the total of this account.`,
+      );
+    }
+    if (!st.account || !st.statementNumber) return;
+    const twin = statements.findIndex((o) => o.account === st.account && o.statementNumber === st.statementNumber);
+    if (twin === i) return;
+    warnings.push(
+      content(statements[twin]) === content(st)
+        ? `Statements ${twin + 1} and ${i + 1} are the same: one account, one statement number (${st.statementNumber}), the same balances and lines. The file seems to hold this statement twice, and the CSV has its rows twice.`
+        : `Statements ${twin + 1} and ${i + 1} have the same account and statement number (${st.statementNumber}) but not the same content. Check that each belongs in this file.`,
+    );
   });
   return { statements, warnings, problems, leftOut: statements.reduce((sum, st) => sum + st.unread, 0) };
 }

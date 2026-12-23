@@ -18,7 +18,7 @@ function single(r) {
       ['Check digits', r.checkDigits],
       ['BBAN (domestic part)', r.bban],
       ['Length', `${r.iban.length} characters`],
-      ['Layout', r.country.parts.map((p) => `${p.len} ${TYPE_WORD[p.type]}`).join(' + ')],
+      ['Layout', r.country.parts.map((p) => `${p.len} ${p.len === 1 ? TYPE_WORD[p.type].replaceAll('s', '') : TYPE_WORD[p.type]}`).join(' + ')],
       ['Electronic format', r.iban],
     ]),
   ];

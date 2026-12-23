@@ -192,3 +192,66 @@ test('marks an impossible date in a decoded field', () => {
   assert.equal(decoded(':20:X\n:25:A\n:60F:C261301EUR1,00', '60F').Date, '2026-13-01 – not a real calendar date');
   assert.equal(decoded(':20:X\n:25:A\n:61:2602300230D10,00NTRFNONREF', '61')['Entry date'], '2026-02-30 – not a real calendar date');
 });
+
+// One statement as bare fields and one inside a FIN message: a file put together by hand.
+const BARE_ONE = ':20:FIRST001\n:25:TESTACCOUNT1\n:28C:00101/001\n:60F:C261214EUR100,00\n:61:2612151215D10,00NTRFREF01\n:86:FIRST ACCOUNT\n:62F:C261215EUR90,00';
+const FIN_TWO = '{1:F01EXMPGE20AXXX0000000000}{2:I940EXMPDEF0XXXXN}{4:\n:20:SECOND002\n:25:TESTACCOUNT2\n:28C:00202/001\n:60F:C261214EUR200,00\n:61:2612151215C20,00NTRFREF02\n:86:SECOND ACCOUNT\n:62F:C261215EUR220,00\n-}';
+
+test('keeps every statement of a file that mixes bare fields and FIN messages', () => {
+  for (const [text, order] of [
+    [`${BARE_ONE}\n-\n${FIN_TWO}`, ['TESTACCOUNT1', 'TESTACCOUNT2']],
+    [`${FIN_TWO}\n${BARE_ONE}`, ['TESTACCOUNT2', 'TESTACCOUNT1']],
+    [`${FIN_TWO}\n${BARE_ONE}\n-\n${FIN_TWO.replace('TESTACCOUNT2', 'TESTACCOUNT3')}`, ['TESTACCOUNT2', 'TESTACCOUNT1', 'TESTACCOUNT3']],
+  ]) {
+    assert.equal(splitMessages(text).length, order.length);
+    const r = parseStatements(text);
+    assert.deepEqual(r.statements.map((s) => s.account), order);
+    assert.ok(r.statements.every((s) => s.check.balanced));
+    assert.deepEqual(statementRows(r.statements).map((row) => row.account), order);
+    assert.deepEqual([r.problems, r.leftOut], [[], 0]);
+  }
+  // The trailer block still belongs to its message, and what follows it is read as well.
+  const withTrailer = `${FIN_TWO}{5:{CHK:123456789ABC}}\n${BARE_ONE}`;
+  assert.deepEqual(parseStatements(withTrailer).statements.map((s) => s.account), ['TESTACCOUNT2', 'TESTACCOUNT1']);
+  assert.equal(parseMt(splitMessages(withTrailer)[0]).blocks.at(-1).id, 5);
+});
+
+test('gives a note on the whole statement to no statement line', () => {
+  const head = ':20:FIRST001\n:25:TESTACCOUNT1\n:28C:00101/001\n:60F:C261214EUR100,00\n:61:2612151215D10,00NTRFREF01\n';
+  for (const tail of [':62F:C261215EUR90,00\n:86:MONTHLY SUMMARY', ':62F:C261215EUR90,00\n:64:C261215EUR90,00\n:86:ACCOUNT NOTE', ':62M:C261215EUR90,00\n:65:C261216EUR90,00\n:86:NOTE']) {
+    const rows = statementRows(parseStatements(head + tail).statements);
+    assert.deepEqual(rows.map((row) => row.description), [''], tail);
+  }
+  // Straight after the line it describes, :86: is still that line's description.
+  assert.equal(statementRows(parseStatements(`${head}:86:RENT\n:62F:C261215EUR90,00\n:86:MONTHLY SUMMARY`).statements)[0].description, 'RENT');
+});
+
+test('says so when a file holds one statement twice', () => {
+  const twice = parseStatements(`${BARE_ONE}\n-\n${BARE_ONE}`);
+  assert.equal(statementRows(twice.statements).length, 2);
+  assert.deepEqual(twice.warnings, [
+    'Statements 1 and 2 are the same: one account, one statement number (00101/001), the same balances and lines. The file seems to hold this statement twice, and the CSV has its rows twice.',
+  ]);
+  const other = parseStatements(`${BARE_ONE}\n-\n${BARE_ONE.replace('D10,00', 'D10,01').replace('EUR90,00', 'EUR89,99')}`);
+  assert.match(other.warnings[0], /^Statements 1 and 2 have the same account and statement number \(00101\/001\) but not the same content\./);
+  // Two statements with numbers of their own are not a pair.
+  assert.deepEqual(parseStatements(`${BARE_ONE}\n-\n${BARE_ONE.replace('00101/001', '00102/001')}`).warnings, []);
+});
+
+test('says so when the pages of a statement do not meet', () => {
+  const page = (number, open, close, last) =>
+    `:20:P${number}\n:25:TESTACCOUNT1\n:28C:00101/00${number}\n:60${number === 1 ? 'F' : 'M'}:C261214EUR${open},00\n:61:2612151215D10,00NTRFREF0${number}\n:62${last ? 'F' : 'M'}:C261215EUR${close},00`;
+  const gap = parseStatements(`${page(1, 100, 90, false)}\n-\n${page(2, 100, 90, true)}`);
+  assert.ok(gap.statements.every((s) => s.check.balanced));
+  assert.deepEqual(gap.problems, [
+    'Statement 2 opens with 100.00 EUR (:60M:, carried over from the page before), but statement 1, the page before it in this file, closes with 90.00 EUR. A page may be missing or out of order, so do not rely on the total of this account.',
+  ]);
+  const meet = parseStatements(`${page(1, 100, 90, false)}\n-\n${page(2, 90, 80, true)}`);
+  assert.deepEqual([meet.problems, meet.warnings], [[], []]);
+});
+
+test('says so when a statement names no account', () => {
+  const r = parseStatements(BARE_ONE.replace(':25:TESTACCOUNT1\n', ''));
+  assert.equal(statementRows(r.statements)[0].account, '');
+  assert.deepEqual(r.warnings, ['Statement 1 does not name an account (:25:), so its rows have an empty account.']);
+});

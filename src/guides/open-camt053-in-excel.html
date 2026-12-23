@@ -28,7 +28,7 @@
       </tbody>
     </table>
   </div>
-  <p>The file itself also has the account, the statement identifier, the value date, the status, a reversal flag and the bank’s own reference for each row.</p>
+  <p>The file itself also has the account, the statement identifier, the value date, the status, a reversal flag, the transaction ID and the bank’s own reference for each row.</p>
 
   <h2>How to read the columns</h2>
   <div class="table-wrap full">
@@ -36,12 +36,13 @@
       <thead><tr><th scope="col">Column</th><th scope="col">What it tells you</th></tr></thead>
       <tbody>
         <tr><td>Booking date, value date</td><td>When the bank booked the entry, and the date from which the money counts for interest.</td></tr>
-        <tr><td>Amount</td><td>Negative for debits, positive for credits, so the column can be summed.</td></tr>
+        <tr><td>Amount</td><td>Negative for debits, positive for credits, so the column can be summed. Before you sum it, filter on one currency and on the status <code>BOOK</code>: a pending entry is in the file but not in the booked balance.</td></tr>
         <tr><td>Status</td><td><code>BOOK</code> is booked and final. <code>PDNG</code> is pending and may still change. <code>INFO</code> is for information only.</td></tr>
         <tr><td>Reversal</td><td>Marks an entry that cancels an earlier one.</td></tr>
         <tr><td>Counterparty</td><td>The other side of the payment: the debtor when money comes in, the creditor when it goes out.</td></tr>
         <tr><td>End-to-end ID</td><td>The reference the payer gave the payment. It travels unchanged through every bank, which makes it the best column for matching invoices. <code>NOTPROVIDED</code> means the payer gave none.</td></tr>
-        <tr><td>Bank reference</td><td>The reference your bank assigned to the booking. Quote it when you ask the bank about an entry.</td></tr>
+        <tr><td>Transaction ID</td><td>An identifier that a bank on the way gave the single payment (<code>TxId</code>). It is not your bank’s reference for the booking.</td></tr>
+        <tr><td>Bank reference</td><td>The reference your bank assigned to the booking (<code>AcctSvcrRef</code>). Quote it when you ask the bank about an entry.</td></tr>
         <tr><td>Transaction code</td><td>What kind of booking it is, as domain / family / sub-family. See the examples below.</td></tr>
       </tbody>
     </table>

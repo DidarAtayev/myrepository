@@ -91,7 +91,9 @@ export function validateIban(input) {
       const chunk = result.bban.slice(pos, pos + part.len);
       if (!new RegExp(`^${TYPE_CLASS[part.type]}{${part.len}}$`).test(chunk)) {
         result.errors.push(
-          `Characters ${pos + 5}–${pos + 4 + part.len} ("${chunk}") must be ${TYPE_WORD[part.type]} for ${country.name}.`,
+          part.len === 1
+            ? `Character ${pos + 5} ("${chunk}") must be a ${TYPE_WORD[part.type].replaceAll('s', '')} for ${country.name}.`
+            : `Characters ${pos + 5}–${pos + 4 + part.len} ("${chunk}") must be ${TYPE_WORD[part.type]} for ${country.name}.`,
         );
       }
       pos += part.len;

@@ -1,6 +1,7 @@
 // EMV data-object dictionary and value decoders (EMV Book 3, Annex A and C).
 import { bytesToAscii, bytesToHex, isPrintable } from './hex.js';
 import { countryName, currencyName } from './codes.js';
+import { isRealDate, isTime } from './dates.js';
 
 // tag -> [name, format]. Formats: text, pan, track2, date, time, amount, currency, country,
 // aid, bits:<TABLE>, cvmresults, cvmlist, cid, txntype, termtype, dol
@@ -448,11 +449,11 @@ export function describeTag(node) {
     }
     case 'date': {
       const d = formatDate(v);
-      if (d) out.text = d;
+      if (d) out.text = isRealDate(d) ? d : `${d} – not a real calendar date`;
       break;
     }
     case 'time':
-      if (/^\d{6}$/.test(hex)) out.text = `${hex.slice(0, 2)}:${hex.slice(2, 4)}:${hex.slice(4, 6)}`;
+      if (/^\d{6}$/.test(hex)) out.text = `${hex.slice(0, 2)}:${hex.slice(2, 4)}:${hex.slice(4, 6)}${isTime(hex) ? '' : ' – not a time of day'}`;
       break;
     case 'amount':
       if (/^\d+$/.test(hex)) out.text = `${BigInt(hex)} in minor units`;

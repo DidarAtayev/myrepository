@@ -171,17 +171,20 @@ test('the footer of every page lists the tools, the published guides and the pag
   }
 });
 
-test('the list of updates is newest first, and the footer shows the date of the latest one', () => {
+test('the list of updates is newest first, and the footer shows the number and date of the latest one', () => {
   const dates = updates.map((u) => u.date);
   for (const date of dates) assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
   assert.deepEqual(dates, [...dates].sort().reverse());
-  assert.equal(new Set(dates).size, dates.length);
+  // Two releases can share a day, so each has a number: counted from 1, with none left out.
+  assert.deepEqual(updates.map((u) => u.release), updates.map((_, i) => updates.length - i));
   const page = pages.find((p) => p.name === join('updates', 'index.html'));
   for (const update of updates) {
-    assert.equal(page.html.includes(`<h2><time datetime="${update.date}">`), true, update.date);
-    for (const item of update.items) assert.equal(page.html.includes(`<li>${item}</li>`), true, item);
+    assert.equal(page.html.includes(`<h2>Release ${update.release} · <time datetime="${update.date}">`), true, `release ${update.release}`);
+    for (const item of update.items) assert.equal(page.html.includes(`<li>${item.replaceAll('&', '&amp;')}</li>`), true, item);
   }
-  for (const other of pages) assert.equal(other.html.includes(`Last update <time datetime="${dates[0]}">`), true, `${other.name}: date of the latest update`);
+  for (const other of pages) {
+    assert.equal(other.html.includes(`Release ${updates[0].release} · <time datetime="${dates[0]}">`), true, `${other.name}: number and date of the latest release`);
+  }
 });
 
 test('the contact address is the one in the configuration, and is given on the contact page only', () => {

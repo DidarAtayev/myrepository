@@ -3,11 +3,39 @@
 
 const SCALE = 5;
 
-/** "1840.50" to a BigInt count of units, or null when the text is not a plain decimal amount. */
+// A decimal number as XML Schema writes it: an optional "+", then digits, a point, or both.
+// A minus is left out on purpose: the amounts of these files are never negative, their direction
+// is a field of its own.
+const DECIMAL = /^\+?(\d*)(?:\.(\d*))?$/;
+
+function digitsOf(amount) {
+  const m = DECIMAL.exec(String(amount ?? '').trim());
+  return m && (m[1] !== '' || (m[2] ?? '') !== '') ? { whole: m[1] || '0', frac: m[2] ?? '' } : null;
+}
+
+/** Is the text a decimal number at all, whatever its number of decimals? */
+export function isDecimal(amount) {
+  return digitsOf(amount) !== null;
+}
+
+/**
+ * The amount as a spreadsheet reads it: "+100.00" gives "100.00", ".50" gives "0.50" and "100."
+ * gives "100". Digits are never added or dropped otherwise. Null when the text is not a decimal number.
+ */
+export function plainAmount(amount) {
+  const d = digitsOf(amount);
+  return d && `${d.whole}${d.frac === '' ? '' : `.${d.frac}`}`;
+}
+
+/**
+ * "1840.50" to a BigInt count of units, or null when the text is not a decimal amount, or has more
+ * decimals that count than the scale holds. Zeros at the end do not count: "100.000000" is 100.
+ */
 export function toUnits(amount) {
-  const m = /^(\d+)(?:\.(\d*))?$/.exec(String(amount ?? '').trim());
-  if (!m || (m[2] ?? '').length > SCALE) return null;
-  return BigInt(m[1] + (m[2] ?? '').padEnd(SCALE, '0'));
+  const d = digitsOf(amount);
+  if (!d) return null;
+  const frac = d.frac.replace(/0+$/, '');
+  return frac.length > SCALE ? null : BigInt(d.whole + frac.padEnd(SCALE, '0'));
 }
 
 /** Units back to text: at least two decimals, and no needless zeros after them. */

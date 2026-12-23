@@ -74,7 +74,8 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
           type: 'button',
           class: 'btn primary',
           // The byte-order mark makes Excel read the file as UTF-8.
-          onclick: () => download(`${base}.csv`, `\uFEFF${csvOf(rows)}`, 'text/csv'),
+          // The name of the file says it too, for whoever is sent the file alone.
+          onclick: () => download(`${base}${leftOut > 0 ? '-incomplete' : ''}.csv`, `\uFEFF${csvOf(rows)}`, 'text/csv'),
         },
         `Download ${what} (${rows.length} row${rows.length === 1 ? '' : 's'})`,
       );

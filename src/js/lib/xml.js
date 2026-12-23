@@ -7,9 +7,18 @@ const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 // Sticky, so it matches at the current position without copying the rest of the document.
 const OPEN_TAG = /<([^\s/>]+)((?:\s+[^\s=/>]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/y;
 
-function decodeEntities(s) {
+// An "&" opens a reference such as "&amp;" or "&#38;". One that does not is against the rules of
+// XML, although it can only mean the sign itself.
+const REFERENCE = /&(?:(#x[0-9a-fA-F]+|#\d+|[a-zA-Z][\w.-]*);)?/g;
+
+/** Replaces references by their characters. `bare` is called for an "&" that opens none. */
+function decodeEntities(s, bare) {
   if (!s.includes('&')) return s;
-  return s.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (whole, name) => {
+  return s.replace(REFERENCE, (whole, name) => {
+    if (name === undefined) {
+      bare?.();
+      return whole;
+    }
     if (name[0] === '#') {
       const code = name[1] === 'x' ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10);
       return Number.isFinite(code) && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
@@ -25,7 +34,9 @@ function lineOf(text, pos) {
 /**
  * Parses XML text. Returns the root element:
  * { name, local, prefix, attrs: {}, children: [elements], text: string }
- * Throws an Error with a line number when the document is not well formed.
+ * Throws an Error with a line number when the document is not well formed. The one fault it reads
+ * on is an "&" that is not written as "&amp;": the text is kept as it stands, and the root gets
+ * `faults`, a list of sentences that say where.
  */
 export function parseXml(input) {
   const text = String(input).replace(/^\uFEFF/, '');
@@ -36,11 +47,15 @@ export function parseXml(input) {
   const fail = (message, at = pos) => {
     throw new Error(`XML error on line ${lineOf(text, at)}: ${message}`);
   };
+  const faults = [];
+  const bareAt = (at) => () => {
+    if (faults.length < 3) faults.push(`line ${lineOf(text, at)} has an "&" that is not written as "&amp;".`);
+  };
 
   while (pos < text.length) {
     const lt = text.indexOf('<', pos);
     const chunk = lt === -1 ? text.slice(pos) : text.slice(pos, lt);
-    if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(chunk);
+    if (stack.length > 0) stack[stack.length - 1].text += decodeEntities(chunk, bareAt(pos + Math.max(0, chunk.indexOf('&'))));
     else if (chunk.trim() !== '') fail(root ? 'text after the closing root tag.' : 'text before the first tag.');
     if (lt === -1) break;
     pos = lt;
@@ -87,7 +102,9 @@ export function parseXml(input) {
         text: '',
       };
       for (const a of m[2].matchAll(/([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
-        node.attrs[a[1]] = decodeEntities(a[2] ?? a[3]);
+        // Two values for one attribute leave no way to tell which one is meant.
+        if (Object.hasOwn(node.attrs, a[1])) fail(`the attribute ${a[1]} is given twice in <${name}>.`);
+        node.attrs[a[1]] = decodeEntities(a[2] ?? a[3], bareAt(pos));
       }
       if (stack.length > 0) stack[stack.length - 1].children.push(node);
       else root = node;
@@ -100,6 +117,7 @@ export function parseXml(input) {
 
   if (stack.length > 0) fail(`<${stack[stack.length - 1].name}> is never closed.`, text.length);
   if (!root) fail('no XML element found.', 0);
+  if (faults.length > 0) root.faults = faults;
   return root;
 }
 

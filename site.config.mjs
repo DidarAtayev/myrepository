@@ -68,7 +68,7 @@ export const tools = [
       ],
       [
         'Can I convert a file with several statements?',
-        'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter. Statements that follow each other with nothing in between are kept apart too: each one starts at its own :20: line.',
+        'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter. Statements that follow each other with nothing in between are kept apart too: each one starts at its own :20: line. A file that mixes statements with and without SWIFT headers is read in full. When the same statement is in the file twice, or the pages of one statement do not meet, the page says so.',
       ],
     ],
   },
@@ -88,7 +88,7 @@ export const tools = [
     faqs: [
       [
         'Does the converter check the balances?',
-        'Yes, when the statement has one opening booked balance (OPBD) and one closing booked balance (CLBD) in the same currency. The booked entries are added to the opening balance and the result is compared with the closing balance; pending entries are left out. If the figures differ, the converter shows the difference. Intraday reports (camt.052) and notifications (camt.054) usually have no such pair of balances, and then nothing is checked.',
+        'Yes, when the statement has one opening booked balance (OPBD) and one closing booked balance (CLBD) in the same currency. The booked entries are added to the opening balance and the result is compared with the closing balance; pending entries are left out. If the figures differ, the converter shows the difference. An entry that gives no status, or a status of the bank’s own, could be booked or not, so the check is then not done and the page names the entry. Intraday reports (camt.052) and notifications (camt.054) usually have no such pair of balances, and then nothing is checked.',
       ],
       [
         'Which camt versions are supported?',
@@ -104,7 +104,7 @@ export const tools = [
       ],
       [
         'What happens when a file is damaged or not written to the standard?',
-        'The converter does not guess. An entry without an amount, or without the mark that says whether the money came in or went out (CdtDbtInd), is named above the result and left out, and the download button then says that the CSV is incomplete. A date that does not exist, such as 30 February, is copied as the file has it, with a warning. Balances in two different currencies are never compared.',
+        'The converter does not guess. An entry without an amount, or without the mark that says whether the money came in or went out (CdtDbtInd), is named above the result and left out, and the download button then says that the CSV is incomplete. A date that does not exist, such as 30 February, is copied as the file has it, with a warning. An entry without a currency gets none in the CSV; the currency of the account is not put in its place. Balances in two different currencies are never compared.',
       ],
       [
         'What is the difference between camt.052, camt.053 and camt.054?',
@@ -384,6 +384,28 @@ export const pages = [
 // an entry whenever something a visitor would notice is published.
 export const updates = [
   {
+    release: 3,
+    date: '2026-12-24',
+    title: 'Nothing lost and nothing borrowed in the statement converters',
+    items: [
+      'MT940 to CSV and SWIFT MT parser: a file that mixes statements with and without SWIFT headers is read in full. Before, a statement without headers was dropped from such a file without a word.',
+      'MT940 to CSV: a note on the whole statement (a :86: after the closing balance) is no longer taken for the description of the last statement line.',
+      'camt.053 to CSV: the column “Bank reference” holds only a reference of the bank (AcctSvcrRef). The transaction ID (TxId) has a column of its own, after the end-to-end ID.',
+      'camt.053 to CSV: a reversal marked with 1 is read like one marked with true.',
+      'camt.053 to CSV: the balance check is shown in the currency of the balances. An account currency that contradicts them is pointed out, and an entry without a currency no longer gets the currency of the account.',
+      'camt.053 to CSV: an entry without a status, or with a status of the bank’s own, is no longer counted as booked. The page says “Balance check not done” and names the entry.',
+      'camt.053 to CSV: amounts written as +100.00, .50 or 100.000000 are read.',
+      'Both converters say so when a file holds the same statement twice. MT940 to CSV also says so when the pages of a statement do not meet, and when a statement names no account.',
+      'The name of a downloaded CSV that is incomplete ends in “-incomplete”.',
+      'XML that gives one attribute twice is refused. An “&” that is not written as “&amp;” is read as it stands and pointed out.',
+      'ISO 20022 XML viewer: the message type is taken from the namespace the message is in, not from one that is only declared. A header that announces another number of transactions than the message holds is pointed out, and so is a date that does not exist.',
+      'EMV TLV decoder: a date or a time that cannot be, such as 30 February or 25:79:99, is marked.',
+      'IBAN validator: Brazil follows release 103 of the IBAN registry (September 2026), in which the bank code and the account type can be letters or digits.',
+      'Every release has a number, shown at the foot of each page.',
+    ],
+  },
+  {
+    release: 2,
     date: '2026-12-24',
     title: 'Stricter checks in the statement converters',
     items: [
@@ -397,6 +419,7 @@ export const updates = [
     ],
   },
   {
+    release: 1,
     date: '2026-12-23',
     title: 'The site opens',
     items: [

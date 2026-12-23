@@ -135,3 +135,13 @@ test('names the data objects of EMV 4.4: XDA and biometric verification', () => 
   ]);
   assert.match(describe('9F3403080002').lines[0], /Finger biometric verified offline \(by ICC\) \(fail if unsuccessful\)/);
 });
+
+test('marks a date or a time that cannot be', () => {
+  const texts = (hex) => flattenTlv(parseTlv(hexToBytes(hex)).nodes).map((n) => `${n.tag} ${describeTag(n).text}`);
+  assert.deepEqual(texts('9A032602309F21032579999A03261231'), [
+    '9A 2026-02-30 – not a real calendar date',
+    '9F21 25:79:99 – not a time of day',
+    '9A 2026-12-31',
+  ]);
+  assert.deepEqual(texts('9F2103235959'), ['9F21 23:59:59']);
+});

@@ -7,7 +7,7 @@
   <ul>
     <li>Load a page, then disconnect from the internet. The tool keeps working.</li>
     <li>Open your browser’s developer tools, switch to the Network tab and use a tool. No request carries your data.</li>
-    <li>Every page sets a content security policy with <code>connect-src 'none'</code>, which makes the browser itself refuse any attempt by a script on the page to send data to a server.</li>
+    <li>Every page sets a content security policy. Its rule <code>connect-src 'none'</code> makes the browser itself refuse the calls a script uses to send data to a server, and its other rules allow no script, picture or form target from any site but this one.</li>
   </ul>
 
   <h2>What our server sees</h2>

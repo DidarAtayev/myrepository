@@ -285,6 +285,7 @@ table.kv tr > * { border-bottom: 0; padding-top: 3px; padding-bottom: 3px; }
 .node-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 .node-name { font-weight: 600; }
 .node-value { font-family: var(--mono); font-size: 0.875rem; overflow-wrap: anywhere; color: var(--ink); }
+.node-flag { font-size: 0.8125rem; font-weight: 600; color: var(--err); }
 .node-meta { color: var(--muted); font-size: 0.8125rem; }
 .node-note { margin: 3px 0 0; padding: 0; list-style: none; color: var(--text2); font-size: 0.9375rem; }
 .tree .node-note { border-left: 0; margin-left: 0; padding-left: 0; }

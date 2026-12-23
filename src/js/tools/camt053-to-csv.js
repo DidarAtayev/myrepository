@@ -15,6 +15,7 @@ const columns = [
   { key: 'counterparty', label: 'Counterparty', class: 'mid', role: 'title' },
   { key: 'counterparty_account', label: 'Counterparty account', class: 'mono nowrap' },
   { key: 'end_to_end_id', label: 'End-to-end ID', class: 'mono nowrap' },
+  { key: 'transaction_id', label: 'Transaction ID', class: 'mono nowrap', fold: true },
   { key: 'bank_reference', label: 'Bank reference', class: 'mono nowrap' },
   { key: 'transaction_code', label: 'Transaction code', class: 'mono nowrap' },
   { key: 'description', label: 'Description', class: 'wide', role: 'text' },
@@ -46,7 +47,7 @@ setupStatementTool({
         ],
         check: st.check,
         unchecked: st.unchecked,
-        currency: st.currency,
+        currency: st.checkCurrency,
       })),
     };
   },

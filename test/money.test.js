@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceCheck, fromUnits, groupDigits, toUnits } from '../src/js/lib/money.js';
+import { balanceCheck, fromUnits, groupDigits, isDecimal, plainAmount, toUnits } from '../src/js/lib/money.js';
 
 test('reads decimal amounts exactly', () => {
   assert.equal(toUnits('12500.00'), 1250000000n);
@@ -10,7 +10,18 @@ test('reads decimal amounts exactly', () => {
 });
 
 test('refuses text that is not a plain amount', () => {
-  for (const bad of ['', 'abc', '-5.00', '1,50', '1.234567', '1e3', undefined]) assert.equal(toUnits(bad), null, String(bad));
+  for (const bad of ['', 'abc', '-5.00', '1,50', '1.234567', '1e3', '+', '.', '+.', '1.2.3', '++1', undefined]) assert.equal(toUnits(bad), null, String(bad));
+});
+
+test('reads the spellings of a decimal number that XML Schema allows', () => {
+  assert.equal(toUnits('+100.00'), toUnits('100'));
+  assert.equal(toUnits('.50'), toUnits('0.5'));
+  // Zeros at the end add nothing, however many there are.
+  assert.equal(toUnits('100.000000'), toUnits('100'));
+  assert.equal(toUnits('0.1234500'), 12345n);
+  assert.deepEqual(['+100.00', '.50', '100.', '100.000000', '007'].map(plainAmount), ['100.00', '0.50', '100', '100.000000', '007']);
+  assert.deepEqual(['abc', '-1', '', '.'].map(plainAmount), [null, null, null, null]);
+  assert.deepEqual(['1.234567', 'abc', '-1'].map(isDecimal), [true, false, false]);
 });
 
 test('writes amounts with at least two decimals', () => {

@@ -2,7 +2,7 @@
 // extraction (camt.052 / camt.053 / camt.054) and credit-transfer summaries.
 import { child, children, descendants, find, parseXml, textAt } from './xml.js';
 import { isRealDate } from './dates.js';
-import { balanceCheck, toUnits } from './money.js';
+import { balanceCheck, isDecimal, plainAmount, toUnits } from './money.js';
 
 const MESSAGE_TITLES = {
   'pacs.002': 'FI to FI Payment Status Report',
@@ -145,21 +145,39 @@ export function balanceTypeName(code) {
   return BALANCE_TYPES[code] ?? null;
 }
 
-/** Finds the message identifier (e.g. "pacs.008.001.08") from namespaces or the header. */
+/**
+ * The namespace that is in force for the first element that passes the test: the declaration that
+ * matches the element's own prefix, on the element or on one around it. Null when no element passes.
+ */
+function namespaceOf(node, test, scope = {}, depth = 0) {
+  let here = scope;
+  for (const [k, v] of Object.entries(node.attrs)) {
+    if (k !== 'xmlns' && !k.startsWith('xmlns:')) continue;
+    if (here === scope) here = { ...scope };
+    here[k === 'xmlns' ? '' : k.slice(6)] = v;
+  }
+  if (test(node)) return here[node.prefix] ?? '';
+  if (depth >= 6) return null;
+  for (const c of node.children) {
+    const found = namespaceOf(c, test, here, depth + 1);
+    if (found !== null) return found;
+  }
+  return null;
+}
+
+/**
+ * Finds the message identifier (e.g. "pacs.008.001.08") in the namespace of the business message.
+ * A namespace that is only declared, for a prefix that the message does not use, says nothing.
+ */
 export function identifyMessage(root) {
-  const seen = [];
-  const visit = (node, depth) => {
-    for (const [k, v] of Object.entries(node.attrs)) {
-      if (k === 'xmlns' || k.startsWith('xmlns:')) {
-        const m = v.match(/([a-z]{4}\.\d{3}\.\d{3}\.\d{2})/);
-        if (m) seen.push(m[1]);
-      }
-    }
-    if (depth < 2) node.children.forEach((c) => visit(c, depth + 1));
-  };
-  visit(root, 0);
-  // Prefer the business message over the header that may wrap it.
-  const id = seen.find((s) => !s.startsWith('head.')) ?? seen[0] ?? null;
+  const doc = documentElement(root);
+  // The <Document> element, then the message inside it, then the root (a header on its own).
+  const places = [(n) => n === doc, (n) => n === doc.children[0], (n) => n === root];
+  let id = null;
+  for (const place of places) {
+    id = namespaceOf(root, place)?.match(/([a-z]{4}\.\d{3}\.\d{3}\.\d{2})/)?.[1] ?? null;
+    if (id) break;
+  }
   if (!id) return { id: null, family: null, title: null };
   const family = id.slice(0, 8);
   return { id, family, title: MESSAGE_TITLES[family] ?? null };
@@ -171,8 +189,31 @@ export function documentElement(root) {
   return descendants(root, 'Document')[0] ?? root;
 }
 
+/** A date for a summary, with a note when no such day exists. */
+function shownDate(date) {
+  return /^\d{4}-\d{2}-\d{2}/.test(date) && !isRealDate(date.slice(0, 10)) ? `${date} – not a real calendar date` : date;
+}
+
 function amountOf(node) {
-  return node ? { amount: node.text.trim(), currency: node.attrs.Ccy ?? '' } : null;
+  if (!node) return null;
+  const said = node.text.trim();
+  // "+100.00" and ".50" are valid in XML. They are kept as the same number, written plainly.
+  return { amount: plainAmount(said) ?? said, currency: node.attrs.Ccy ?? '' };
+}
+
+// The entry statuses of the standard. Only BOOK is part of the booked balance.
+const ENTRY_STATUSES = ['BOOK', 'PDNG', 'INFO', 'FUTR'];
+
+/** The status as the file gives it: a code, a proprietary word, or (older versions) plain text. */
+function statusOf(ntry) {
+  const sts = child(ntry, 'Sts');
+  if (!sts) return '';
+  return textAt(sts, 'Cd') || textAt(sts, 'Prtry') || (sts.children.length === 0 ? sts.text.trim() : '');
+}
+
+/** An XML boolean: true for "true" and "1", false for "false" and "0", null for anything else. */
+function booleanOf(text) {
+  return { true: true, 1: true, false: false, 0: false }[text] ?? null;
 }
 
 /** CdtDbtInd as true (credit), false (debit) or null when the file does not say which. */
@@ -227,8 +268,9 @@ function remittance(tx) {
  * - statements: [{id, account, currency, owner, balances, entries, check, unchecked}], where `check`
  *   holds the figures of the balance check and `unchecked` says why there is none;
  * - warnings: things the reader should know that leave the rows complete;
- * - problems: entries that are not in the rows because the file does not state their amount or direction;
- * - leftOut: how many entries those are.
+ * - problems: entries that are not in the rows because the file does not state their amount or
+ *   direction, and statements that contradict themselves;
+ * - leftOut: how many entries are not in the rows.
  */
 export function parseCamt(input) {
   const root = typeof input === 'string' ? parseXml(input) : input;
@@ -245,7 +287,8 @@ export function parseCamt(input) {
     throw new Error(`${what} has no statement, report or notification section. Expected camt.052, camt.053 or camt.054.`);
   }
 
-  const warnings = [];
+  // What breaks the rules of XML but can be read only one way is read, and said.
+  const warnings = (root.faults ?? []).map((fault) => `The file is not correct XML: ${fault} It was read as it stands.`);
   const problems = [];
   const statements = containers.map((c, index) => {
     const acct = child(c, 'Acct');
@@ -269,6 +312,8 @@ export function parseCamt(input) {
     };
     // One item per booked entry, whatever its details are split into, for the balance check.
     const booked = [];
+    // Entries whose status does not say whether they are booked.
+    const unclear = [];
 
     for (const bal of children(c, 'Bal')) {
       const amt = amountOf(child(bal, 'Amt'));
@@ -284,7 +329,10 @@ export function parseCamt(input) {
       checkDate('date', balance.date, of);
       st.balances.push(balance);
     }
-    if (!st.currency) st.currency = st.balances[0]?.currency ?? '';
+    const stated = [...new Set(st.balances.map((b) => b.currency).filter(Boolean))];
+    if (st.currency && stated.length > 0 && !stated.includes(st.currency)) {
+      say(problems, `the account is given in ${st.currency} (Acct/Ccy), but its balances are in ${stated.join(' and ')}. The file contradicts itself. Amounts are shown in the currency written next to them, and nothing is converted.`);
+    }
 
     children(c, 'Ntry').forEach((ntry, i) => {
       const amt = amountOf(child(ntry, 'Amt'));
@@ -292,8 +340,8 @@ export function parseCamt(input) {
         bookingDate: dateOf(child(ntry, 'BookgDt')),
         valueDate: dateOf(child(ntry, 'ValDt')),
         credit: creditOf(ntry),
-        reversal: textAt(ntry, 'RvslInd') === 'true',
-        status: textAt(ntry, 'Sts', 'Cd') || textAt(ntry, 'Sts'),
+        reversal: booleanOf(textAt(ntry, 'RvslInd')) === true,
+        status: statusOf(ntry),
         amount: amt?.amount ?? '',
         currency: amt?.currency ?? '',
         bankRef: textAt(ntry, 'AcctSvcrRef'),
@@ -312,7 +360,9 @@ export function parseCamt(input) {
         base.amount === ''
           ? 'has no amount (Amt)'
           : toUnits(base.amount) === null
-            ? `has the amount "${base.amount}", which is not a plain number`
+            ? isDecimal(base.amount)
+              ? `has the amount "${base.amount}", with more decimal places than the standard allows (5)`
+              : `has the amount "${base.amount}", which is not a plain number`
             : base.credit !== null
               ? null
               : mark
@@ -326,8 +376,18 @@ export function parseCamt(input) {
       checkDate('booking date', base.bookingDate, called(reference), true);
       checkDate('value date', base.valueDate, of, true);
 
-      // Pending and information-only entries are not part of the booked balance.
-      if (!base.status || base.status === 'BOOK') booked.push(base);
+      const reversal = textAt(ntry, 'RvslInd');
+      if (reversal && booleanOf(reversal) === null) {
+        say(warnings, `${of} has the reversal mark "${reversal}" (RvslInd), which is neither true nor false. Its Reversal column is empty in the CSV.`);
+      }
+      if (!base.currency) say(warnings, `${of} gives no currency (Ccy) for its amount ${base.amount}. Its Currency column is empty in the CSV.`);
+
+      // Pending and information-only entries are not part of the booked balance. An entry without
+      // a status, or with one the standard does not have, could be either, so the check is not done.
+      if (base.status === 'BOOK') booked.push(base);
+      else if (!ENTRY_STATUSES.includes(base.status)) {
+        unclear.push(`${of} ${base.status ? `has the status "${base.status}", which is not one of ${ENTRY_STATUSES.join(', ')}` : 'does not give a status (Sts)'}`);
+      }
       const txs = children(ntry, 'NtryDtls').flatMap((d) => children(d, 'TxDtls'));
 
       const detail = (tx) => {
@@ -336,7 +396,9 @@ export function parseCamt(input) {
         const side = base.credit ? 'Dbtr' : 'Cdtr';
         return {
           endToEndId: textAt(tx, 'Refs', 'EndToEndId'),
-          txId: textAt(tx, 'Refs', 'TxId') || textAt(tx, 'Refs', 'AcctSvcrRef'),
+          txId: textAt(tx, 'Refs', 'TxId'),
+          // The bank's own reference of this one transaction, used when the entry has none.
+          txBankRef: textAt(tx, 'Refs', 'AcctSvcrRef'),
           counterparty: partyName(parties, side) || partyName(parties, `Ultmt${side}`),
           counterpartyAccount: accountId(child(parties, `${side}Acct`)),
           remittance: remittance(tx),
@@ -347,6 +409,19 @@ export function parseCamt(input) {
 
       if (txs.length <= 1) {
         const d = txs[0] ? detail(txs[0]) : {};
+        if (txs[0]) {
+          // The details of a single transaction should say what the entry says.
+          const own = amountOf(child(txs[0], 'Amt'));
+          const way = creditOf(txs[0]);
+          const otherWay = way !== null && way !== base.credit;
+          const otherSum = own !== null && (own.currency || base.currency) === base.currency && toUnits(own.amount) !== null && toUnits(own.amount) !== toUnits(base.amount);
+          if (otherWay || otherSum) {
+            const side = (credit) => (credit ? 'credit' : 'debit');
+            const details = [otherSum || own ? `${own.amount} ${own.currency}`.trim() : '', otherWay ? side(way) : ''].filter(Boolean).join(' ');
+            say(warnings, `${of} is booked as ${`${base.amount} ${base.currency}`.trim()} ${side(base.credit)}, but its transaction details say ${details}. The CSV has the booked amount${otherWay ? ', and no counterparty, because the two do not agree on who paid whom' : ''}.`);
+            if (otherWay) Object.assign(d, { counterparty: '', counterpartyAccount: '' });
+          }
+        }
         st.entries.push({ ...base, ...d, code: d.code || base.code, batch: 1 });
         return;
       }
@@ -376,7 +451,9 @@ export function parseCamt(input) {
       say(warnings, `${of} is a batch of ${txs.length} transactions ${why}. It is exported as one row with the booked amount.`);
     });
 
-    const outcome = bookedBalanceCheck(st.balances, booked);
+    const outcome = bookedBalanceCheck(st.balances, booked, unclear);
+    // The currency of the figures that were compared, which need not be the one named for the account.
+    st.checkCurrency = outcome.currency ?? '';
     if (outcome.check?.balanced && st.leftOut > 0) {
       // A sum that comes out right proves nothing when entries are missing from it.
       st.unchecked = `${st.leftOut} ${st.leftOut === 1 ? 'entry is' : 'entries are'} not in the CSV`;
@@ -387,6 +464,19 @@ export function parseCamt(input) {
     return st;
   });
 
+  // The same statement twice in one file doubles every total made from the rows.
+  const content = (st) => JSON.stringify([st.balances, st.entries]);
+  statements.forEach((st, i) => {
+    if (!st.account || !st.id) return;
+    const twin = statements.findIndex((o) => o.account === st.account && o.id === st.id && o.sequence === st.sequence);
+    if (twin === i) return;
+    warnings.push(
+      content(statements[twin]) === content(st)
+        ? `Statements ${twin + 1} and ${i + 1} of the file are the same: one account, one identification (${st.id}), the same balances and entries. The file seems to hold this statement twice, and the CSV has its rows twice.`
+        : `Statements ${twin + 1} and ${i + 1} of the file have the same account and identification (${st.id}) but not the same content. Check that each belongs in this file.`,
+    );
+  });
+
   return { message, statements, warnings, problems, leftOut: statements.reduce((sum, st) => sum + st.leftOut, 0) };
 }
 
@@ -395,7 +485,7 @@ export function parseCamt(input) {
  * has exactly one of each balance, both with a sign, and everything is in one currency.
  * Returns { check } with the figures, or { unchecked } with the reason there are none.
  */
-function bookedBalanceCheck(balances, booked) {
+function bookedBalanceCheck(balances, booked, unclear = []) {
   const ofType = (type) => balances.filter((b) => b.type === type);
   const opening = ofType('OPBD').length ? ofType('OPBD') : ofType('PRCD');
   const closing = ofType('CLBD');
@@ -407,11 +497,15 @@ function bookedBalanceCheck(balances, booked) {
   const [from] = opening;
   const [to] = closing;
   if (from.credit === null || to.credit === null) return no('a balance has no credit or debit mark (CdtDbtInd)');
+  if (unclear.length > 0) {
+    const more = unclear.length - 1;
+    return no(`${unclear[0]}, so the file does not say whether it is booked${more > 0 ? ` (and ${more} more ${more === 1 ? 'entry' : 'entries'} like it)` : ''}`);
+  }
   if (from.currency !== to.currency) return no(`the opening balance is in ${from.currency || 'no stated currency'} and the closing balance in ${to.currency || 'no stated currency'}`);
   const other = booked.find((e) => e.currency !== to.currency);
   if (other) return no(`an entry is in ${other.currency || 'no stated currency'}, while the balances are in ${to.currency}`);
   const check = balanceCheck(from, booked, to);
-  return check ? { check } : no('a balance amount could not be read');
+  return check ? { check, currency: to.currency } : no('a balance amount could not be read');
 }
 
 /** Flat rows for CSV export: one row per entry (or per transaction inside a batch). */
@@ -429,13 +523,16 @@ export function camtRows(statements) {
         value_date: e.valueDate,
         debit_credit: e.credit ? 'CRDT' : 'DBIT',
         amount: (signPositive ? '' : '-') + e.amount,
-        currency: e.currency || st.currency,
+        // The currency written on the amount. The account's currency is not put in its place.
+        currency: e.currency,
         status: e.status,
         reversal: e.reversal ? 'yes' : '',
         counterparty: e.counterparty ?? '',
         counterparty_account: e.counterpartyAccount ?? '',
         end_to_end_id: e.endToEndId ?? '',
-        bank_reference: e.bankRef || e.txId || '',
+        transaction_id: e.txId ?? '',
+        // The reference of the entry; that of its one transaction when the entry has none.
+        bank_reference: e.bankRef || e.txBankRef || '',
         transaction_code: e.code ?? '',
         description: [e.remittance, e.txInfo, e.entryInfo].filter(Boolean).join(' | '),
       });
@@ -476,7 +573,7 @@ export function creditTransferSummaries(root) {
     if (amt) add('Amount', `${amt.amount} ${amt.currency}`.trim());
     const instd = amountOf(child(tx, 'InstdAmt'));
     if (instd) add('Instructed amount', `${instd.amount} ${instd.currency}`.trim());
-    add('Settlement date', textAt(tx, 'IntrBkSttlmDt'));
+    add('Settlement date', shownDate(textAt(tx, 'IntrBkSttlmDt')));
     add('End-to-end ID', textAt(tx, 'PmtId', 'EndToEndId'));
     add('Instruction ID', textAt(tx, 'PmtId', 'InstrId'));
     add('Transaction ID', textAt(tx, 'PmtId', 'TxId'));
@@ -497,6 +594,18 @@ export function creditTransferSummaries(root) {
 }
 
 /** Key facts from the group header, when there is one. */
+/**
+ * A sentence for the case that the header announces another number of transactions than the
+ * message holds, or null. Only credit transfers are counted, so other messages give null.
+ */
+export function transactionCountNote(root) {
+  const doc = documentElement(root);
+  const announced = textAt(descendants(doc, 'GrpHdr')[0] ?? null, 'NbOfTxs');
+  const found = descendants(doc, 'CdtTrfTxInf').length;
+  if (found === 0 || !/^\d+$/.test(announced) || Number(announced) === found) return null;
+  return `The group header announces ${Number(announced)} transaction${Number(announced) === 1 ? '' : 's'} (NbOfTxs), but the message holds ${found} credit transfer${found === 1 ? '' : 's'}.`;
+}
+
 export function groupHeaderSummary(root) {
   const hdr = descendants(documentElement(root), 'GrpHdr')[0];
   if (!hdr) return [];

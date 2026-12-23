@@ -93,7 +93,7 @@ ${pages.map((p) => `          <li><a href="${root}${p.slug}/">${esc(p.name)}</a>
       </div>
     </nav>
     <p class="small">The tools explain and convert messages; they do not certify them. Check results against the official specifications before relying on them. This site is independent and is not affiliated with SWIFT, ISO, EMVCo or any card scheme; their names are used only to describe the formats.</p>
-    <p class="small colophon"><span>© ${COPYRIGHT_YEARS} ${esc(site.name)}</span><span>Last update <time datetime="${updates[0].date}">${longDate(updates[0].date)}</time> · <a href="${root}updates/">What’s new</a></span></p>
+    <p class="small colophon"><span>© ${COPYRIGHT_YEARS} ${esc(site.name)}</span><span>Release ${updates[0].release} · <time datetime="${updates[0].date}">${longDate(updates[0].date)}</time> · <a href="${root}updates/">What’s new</a></span></p>
   </div>
 </footer>
 ${script ? `<script type="module" src="${root}js/tools/${script}"></script>\n` : ''}</body>
@@ -108,7 +108,7 @@ const PLACEHOLDERS = {
     updates
       .map(
         (u) =>
-          `  <section>\n    <h2><time datetime="${u.date}">${longDate(u.date)}</time></h2>\n    <p><strong>${esc(u.title)}</strong></p>\n    <ul>\n${u.items.map((item) => `      <li>${esc(item)}</li>`).join('\n')}\n    </ul>\n  </section>`,
+          `  <section>\n    <h2>Release ${u.release} · <time datetime="${u.date}">${longDate(u.date)}</time></h2>\n    <p><strong>${esc(u.title)}</strong></p>\n    <ul>\n${u.items.map((item) => `      <li>${esc(item)}</li>`).join('\n')}\n    </ul>\n  </section>`,
       )
       .join('\n'),
   'iban-formats': () =>

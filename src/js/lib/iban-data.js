@@ -1,6 +1,6 @@
 // IBAN country formats: [country name, BBAN structure].
 // Structure notation: <length>!<type>, n = digits, a = upper-case letters, c = alphanumeric.
-// Facts taken from the public IBAN registry (release 101).
+// Facts taken from the public IBAN registry (release 103, September 2026).
 export const IBAN_COUNTRIES = {
   AD: ["Andorra", "4!n4!n12!c"],
   AE: ["United Arab Emirates", "3!n16!n"],
@@ -12,7 +12,7 @@ export const IBAN_COUNTRIES = {
   BG: ["Bulgaria", "4!a4!n2!n8!c"],
   BH: ["Bahrain", "4!a14!c"],
   BI: ["Burundi", "5!n5!n11!n2!n"],
-  BR: ["Brazil", "8!n5!n10!n1!a1!c"],
+  BR: ["Brazil", "8!c5!n10!n1!c1!c"],
   BY: ["Belarus", "4!c4!n16!c"],
   CH: ["Switzerland", "5!n12!c"],
   CR: ["Costa Rica", "4!n14!n"],
