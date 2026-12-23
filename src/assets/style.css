@@ -176,10 +176,15 @@ textarea.dragover { border-color: var(--accent); background: var(--accent-soft);
 .reading label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .reading select { padding: 4px 8px; font-size: 0.875rem; max-width: 100%; }
 .reading.unsure { border-left: 3px solid var(--warn); background: var(--warn-bg); color: var(--ink); padding: 8px 12px; }
-/* While card data is masked, the text in the box is there but is not drawn. */
-textarea.concealed { color: transparent; caret-color: var(--ink); }
-textarea.concealed::selection { color: transparent; }
-textarea.concealed::placeholder { color: var(--muted); opacity: 1; }
+/* While card data is masked, a box that holds text is taken off the page altogether. */
+textarea[hidden], .mask-note[hidden] { display: none; }
+.notice.mask-note { color: var(--ink); background: var(--accent-soft); border-color: var(--accent); }
+/* The reminder about an uncertain encoding, next to the export buttons. */
+.encoding-review .btn { display: block; margin-top: 8px; min-height: 44px; }
+@media (max-width: 640px) {
+  .reading label { max-width: 100%; }
+  .reading select { font-size: 1rem; min-height: 44px; min-width: 0; }
+}
 .options input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 input[type='number'] { width: 5.5em; }
 

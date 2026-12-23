@@ -11,7 +11,7 @@
   <div class="options">
     <label><input type="checkbox" id="mask"> Mask card data</label>
   </div>
-  <p class="hint">Spaces, line breaks and <code>0x</code> prefixes are ignored. Use test data where you can. Before you show a real message to someone else, tick “Mask card data”: the text in the box is hidden, and card numbers, track data, cardholder names and PIN data are masked in the result.</p>
+  <p class="hint">Spaces, line breaks and <code>0x</code> prefixes are ignored. Use test data. “Mask card data” hides the text you pasted and masks selected card fields in the result. Private fields can still hold sensitive information, so check the whole result before you share it.</p>
 </div>
 <div class="panel output" id="output" aria-live="polite"></div>
 
@@ -23,7 +23,7 @@
     <li><strong>Length.</strong> One byte up to 127. For longer values the first byte is <code>81</code> or <code>82</code> and the next one or two bytes hold the length.</li>
     <li><strong>Value.</strong> As many bytes as the length says.</li>
   </ul>
-  <p>For example <code>9F02 06 000000012500</code> is tag 9F02 (Amount, Authorised), six bytes long, with the amount 125.00 in the transaction currency.</p>
+  <p>For example <code>9F02 06 000000012500</code> is tag 9F02 (Amount, Authorised), six bytes long, with the value 12500 in minor units of the transaction currency. That is EUR 125.00 if the currency is the euro and JPY 12,500 if it is the yen, which has no minor unit. The currency is in another data object, tag <code>5F2A</code>.</p>
 
   <h2>The tags that explain a declined or odd transaction</h2>
   <div class="table-wrap">

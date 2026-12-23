@@ -212,3 +212,20 @@ test('every list of tools or guides names its columns, also where the names are 
     }
   }
 });
+
+test('a masked input box is taken off the page, not hidden by its colour', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  const ui = await readFile(new URL('../src/js/tools/ui.js', import.meta.url), 'utf8');
+  // A system contrast theme draws transparent text in full, and a screen reader reads it out.
+  assert.equal(/textarea[^{]*\{[^}]*[^-]color:\s*transparent/.test(css), false);
+  assert.equal(css.includes('concealed'), false);
+  assert.match(css, /textarea\[hidden\][^{]*\{\s*display:\s*none/);
+  assert.match(ui, /input\.hidden = hide;/);
+  // Both card tools tell the visitor that masking is partial, on the page and in the answers.
+  for (const slug of ['iso8583-parser', 'emv-tlv-decoder']) {
+    const page = await readFile(new URL(`../src/pages/${slug}.html`, import.meta.url), 'utf8');
+    assert.match(page, /Use test data\. “Mask card data” hides the text you pasted and masks selected card fields/, slug);
+    assert.match(page, /id="mask"/, slug);
+  }
+});

@@ -206,7 +206,7 @@ export const tools = [
     name: 'EMV TLV decoder',
     title: 'EMV TLV decoder online – tags, TVR, TSI, AIP and CVM results explained',
     h1: 'EMV TLV decoder',
-    lead: 'Paste BER-TLV data from a chip or contactless transaction. Every tag is named and TVR, TSI, AIP, CVM results and other bit fields are spelled out.',
+    lead: 'Paste BER-TLV data from a chip or contactless transaction. The decoder names the tags it knows, shows the raw value of proprietary and unknown ones, and spells out the TVR, TSI, AIP, CVM results and other bit fields.',
     description:
       'Free online EMV TLV decoder. Paste hex from field 55 or a card response and see tag names, nested templates and bit-by-bit decoding of TVR, TSI, AIP, CVM results and CID.',
     blurb: 'BER-TLV to named tags, with TVR, TSI, AIP and CVM results spelled out.',
@@ -220,7 +220,7 @@ export const tools = [
       ],
       [
         'Is it safe to paste card data here?',
-        'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS. Before you show a result to someone else, tick “Mask card data”: the text in the box is hidden, a card number keeps only its first six and last four digits, and track data, cardholder names and PIN data are hidden.',
+        'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS. “Mask card data” hides the text you pasted and, in the result, masks the card number, track data, cardholder names and PIN data. The masking is partial: a data object that only an issuer or a network defines is shown as it is and can still hold sensitive data, so check the whole result before you share it.',
       ],
       [
         'Which version of EMV do the bit names follow?',
@@ -256,7 +256,7 @@ export const tools = [
       ],
       [
         'Is it safe to paste real messages?',
-        'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block, so prefer test traffic. Before you share your screen or take a screenshot, tick “Mask card data”: the text in the box is hidden, a card number keeps only its first six and last four digits, and track data, cardholder names and the PIN block are hidden. Private fields (48, 60–63, 120–127) are shown as they are, except that a card number the message states elsewhere is masked there too.',
+        'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block, so use test traffic. “Mask card data” hides the text you pasted and, in the result, masks the card number, track data, cardholder names and the PIN block. The masking is partial: private fields (48, 60–63, 120–127) are shown as they are, except that a card number the message states elsewhere is masked there too. They can still hold sensitive data, so check the whole result before you share it.',
       ],
     ],
   },
@@ -387,6 +387,17 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    release: 5,
+    date: '2026-12-24',
+    title: 'Masking that holds in a contrast theme, and an encoding warning next to the export',
+    items: [
+      'ISO 8583 parser and EMV TLV decoder: with “Mask card data” on, the box with the pasted text is now taken off the page. In Release 4 its text was only drawn in a transparent colour, which a system contrast theme showed in full and a screen reader could read out. A masked box takes a pasted message, a sample or a dropped file, and no typing.',
+      'The same two tools say more plainly that masking is partial: private fields and proprietary data objects are shown as they are.',
+      'MT940 and camt.053 converters: when the encoding of an opened file is not certain, a warning with a button to the list of encodings now stands next to the CSV buttons. On a phone the line under the input box was off screen by the time the result appeared.',
+      'EMV TLV decoder: the page no longer says that every tag is named, and its example of an amount says that the value is in minor units of a currency given elsewhere.',
+    ],
+  },
   {
     release: 4,
     date: '2026-12-24',

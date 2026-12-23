@@ -124,6 +124,18 @@ export async function copyText(text, button) {
 // Longest input accepted from a link; far more than an address can usefully carry.
 const LINK_INPUT_LIMIT = 100000;
 
+// Set while the text in the box is an opened file whose encoding is not certain.
+let doubt = null;
+
+/**
+ * Null, or what is uncertain about the encoding of the file in the box: { name, how, encoding, choose }.
+ * how is 'assumed' when nothing in the file says how to read it, and 'chosen' when the encoding the
+ * visitor chose leaves bytes without a meaning. choose() takes the visitor to the list of encodings.
+ */
+export function encodingDoubt() {
+  return doubt;
+}
+
 export function wireInput({ samples = {}, run, live = true }) {
   const input = $('#input');
   const trigger = () => {
@@ -146,7 +158,7 @@ export function wireInput({ samples = {}, run, live = true }) {
   // are kept so that it can be read again in another encoding, and a line under the box says how it
   // was read. Both go as soon as the text in the box is no longer that file.
   let opened = null;
-  const encoding = h('select', { id: 'encoding' }, h('option', { value: '' }, 'As the file says'), ENCODINGS.map(([label, name]) => h('option', { value: label }, name)));
+  const encoding = h('select', { id: 'encoding', 'aria-label': 'Encoding of the opened file' }, h('option', { value: '' }, 'As the file says'), ENCODINGS.map(([label, name]) => h('option', { value: label }, name)));
   const reading = h('span');
   const encodingLine = h('p', { class: 'hint reading' }, reading, ' ', h('label', null, 'Read it as ', encoding));
   encodingLine.hidden = true;
@@ -157,12 +169,20 @@ export function wireInput({ samples = {}, run, live = true }) {
     input.dataset.filename = opened.name;
     own = true;
     reading.textContent = readingOf(opened.name, result);
-    encodingLine.classList.toggle('unsure', result.how === 'assumed' || result.damaged);
+    const unsure = result.how === 'assumed' || result.damaged;
+    encodingLine.classList.toggle('unsure', unsure);
     encodingLine.hidden = false;
+    doubt = unsure ? { name: opened.name, how: result.how, encoding: result.encoding, choose } : null;
     trigger();
+  };
+  // Brings the choice of encoding back on screen and puts the keyboard on it.
+  const choose = () => {
+    encodingLine.scrollIntoView({ block: 'center' });
+    encoding.focus({ preventScroll: true });
   };
   const forget = () => {
     opened = null;
+    doubt = null;
     encodingLine.hidden = true;
   };
   encoding.addEventListener('change', () => {
@@ -252,26 +272,42 @@ export function wireInput({ samples = {}, run, live = true }) {
 
 /** What a card tool says above a result in which card data is masked. */
 export const MASKED_NOTE =
-  'Card data is masked: a card number keeps its first six and last four digits, and track data beyond the expiry date and service code, cardholder names and PIN data are hidden. Fields and data objects whose content only a network or an issuer defines are shown as they are.';
+  'Masking is partial. A card number keeps its first six and last four digits, and track data beyond the expiry date and service code, cardholder names and PIN data are hidden. Fields and data objects whose content only a network or an issuer defines are shown as they are and can still hold sensitive data, so check the whole result before you share it.';
 
 /**
- * The "Mask card data" switch of a card tool (#mask). While it is on, the text in the input box is
- * there but not drawn, and a line under the box says how much it holds. Returns a function that
- * brings box and line up to date and says whether the switch is on; a tool calls it on every run.
+ * The "Mask card data" switch of a card tool (#mask). While it is on, the input box is taken off the
+ * page as soon as it holds text: off the screen, and out of what a screen reader is told. Text that
+ * is only drawn in a transparent colour is not hidden: a system contrast theme draws it in full.
+ * The text itself stays in the box, so that the tool can read it and the visitor can edit it after
+ * switching masking off. A masked box takes a whole message, by paste, sample or dropped file; it
+ * does not take typing, which would show the message while it is typed.
+ * Returns a function that brings box and note up to date and says whether the switch is on; a tool
+ * calls it on every run.
  */
 export function maskSwitch() {
   const box = $('#mask');
   const input = $('#input');
-  const note = h('p', { class: 'hint' });
+  const note = h('p', { class: 'notice mask-note', id: 'mask-note', role: 'status' });
   input.after(note);
   const sync = () => {
     const on = box.checked;
     const n = input.value.length;
-    input.classList.toggle('concealed', on);
+    const hide = on && n > 0;
+    const focused = document.activeElement === input;
+    input.hidden = hide;
     note.hidden = !on;
-    note.textContent = `The text in the box is hidden while “Mask card data” is on. It holds ${n} character${n === 1 ? '' : 's'}.`;
+    const text = hide
+      ? `The text you pasted is hidden (${n} character${n === 1 ? '' : 's'}). Use Clear to paste another message, or untick “Mask card data” to see and edit this one.`
+      : 'Masking is on. Paste a whole message or load a sample: the box takes no typing while it is masked. To type or edit, untick “Mask card data” first.';
+    // Written only when it changes, so that a screen reader does not read it again on every run.
+    if (on && note.textContent !== text) note.textContent = text;
+    // The box is gone from the page, so the keyboard goes to the switch that brings it back.
+    if (hide && focused) box.focus({ preventScroll: true });
     return on;
   };
+  input.addEventListener('beforeinput', (event) => {
+    if (box.checked && event.inputType.startsWith('insert') && !/Paste|Drop/.test(event.inputType)) event.preventDefault();
+  });
   box.addEventListener('change', sync);
   input.addEventListener('input', sync);
   sync();

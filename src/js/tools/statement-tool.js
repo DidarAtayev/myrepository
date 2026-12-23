@@ -1,8 +1,26 @@
 // Shared page logic for the statement converters (MT940 and camt.053).
 import { toCsv } from '../lib/csv.js';
-import { $, copyText, dataTable, download, figure, h, notice, show, stats, wireInput } from './ui.js';
+import { $, copyText, dataTable, download, encodingDoubt, figure, h, notice, show, stats, wireInput } from './ui.js';
 
 const PREVIEW_ROWS = 500;
+
+// Said next to the export when the encoding of the opened file is not certain. The line under the
+// input box says it first, but on a phone that line is off screen by the time the result is shown,
+// and the balance check passes whatever the letters look like.
+function encodingReview() {
+  const doubt = encodingDoubt();
+  if (!doubt) return null;
+  const why = doubt.how === 'assumed'
+    ? `${doubt.name} does not say which encoding it uses, and it was read as Windows-1252.`
+    : `Some bytes of ${doubt.name} have no meaning in ${doubt.encoding} and are shown as \uFFFD.`;
+  return h(
+    'div',
+    { class: 'notice warn encoding-review' },
+    h('strong', null, 'Check the text before you export. '),
+    `${why} If names or descriptions look wrong, choose the encoding first. The balance check covers the amounts only.`,
+    h('button', { type: 'button', class: 'btn', onclick: doubt.choose }, 'Choose the encoding'),
+  );
+}
 
 // A broken file can repeat one fault on every line. The first few say what is wrong.
 const SHOWN = 5;
@@ -97,6 +115,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         notices('error', problems),
         notices('warn', warnings),
         rows.length === 0 && leftOut === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
+        rows.length ? encodingReview() : null,
         // The download comes first, so it is on screen as soon as the file has been read.
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
         summaries.map((s) => [
