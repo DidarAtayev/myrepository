@@ -101,7 +101,14 @@ function readFile(file) {
  */
 export function wireInput({ samples = {}, run, live = true }) {
   const input = $('#input');
-  const trigger = () => run(input.value);
+  const trigger = () => {
+    try {
+      run(input.value);
+    } catch (e) {
+      // A bug in a parser must not leave the page silent.
+      show(notice('error', `This input could not be processed (${e.message}).`));
+    }
+  };
   const load = async (file) => {
     if (!file) return;
     input.value = await readFile(file);

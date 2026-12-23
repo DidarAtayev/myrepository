@@ -1,6 +1,7 @@
 // A small, dependency-free XML parser: enough for ISO 20022 messages.
 // It builds a plain tree so the same code runs in the browser and in Node tests.
 
+const MAX_DEPTH = 200;
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
 // Sticky, so it matches at the current position without copying the rest of the document.
@@ -90,6 +91,8 @@ export function parseXml(input) {
       }
       if (stack.length > 0) stack[stack.length - 1].children.push(node);
       else root = node;
+      // Real messages nest a few dozen levels at most; a limit keeps tree walks safe.
+      if (stack.length >= MAX_DEPTH) fail(`elements are nested more than ${MAX_DEPTH} levels deep.`);
       if (!m[3]) stack.push(node);
       pos += m[0].length;
     }
