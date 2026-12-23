@@ -122,15 +122,15 @@ const SAMPLE = `<section class="sample">
   </div>
   <p class="keyline"><span><span>ACCOUNT </span>GE29NB0000000101904917</span><span><span>STATEMENT </span>00245/001</span><span><span>OPENING </span>25 000.00 EUR</span></p>
   <div class="table-wrap full" tabindex="0" role="region" aria-label="Example statement">
-    <table>
+    <table class="entries">
       <thead><tr><th scope="col">Value date</th><th scope="col">Type</th><th scope="col">Reference</th><th scope="col">Description</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
       <tbody>
-        <tr><td class="mono">2026-12-15</td><td class="mono">NTRF</td><td class="mono">INV-2026-1187</td><td>Muster GmbH, invoice 2026-1187</td><td class="num"></td><td class="num">12 500.00</td></tr>
-        <tr><td class="mono">2026-12-15</td><td class="mono">NTRF</td><td class="mono">SUP-88213</td><td>Acme Supplies Ltd, order 88213</td><td class="num neg">1 840.50</td><td class="num"></td></tr>
-        <tr><td class="mono">2026-12-15</td><td class="mono">NCHG</td><td class="mono">NONREF</td><td>Monthly account fee</td><td class="num neg">35.00</td><td class="num"></td></tr>
-        <tr><td class="mono">2026-12-16</td><td class="mono">NTRF</td><td class="mono">REFUND-4471</td><td>Northwind SARL, refund 4471</td><td class="num"></td><td class="num">320.75</td></tr>
+        <tr><td class="mono" data-role="date">2026-12-15</td><td class="mono" data-label="Type">NTRF</td><td class="mono" data-label="Reference">INV-2026-1187</td><td data-role="text">Muster GmbH, invoice 2026-1187</td><td class="num" data-role="amount"></td><td class="num" data-role="amount">12 500.00</td></tr>
+        <tr><td class="mono" data-role="date">2026-12-15</td><td class="mono" data-label="Type">NTRF</td><td class="mono" data-label="Reference">SUP-88213</td><td data-role="text">Acme Supplies Ltd, order 88213</td><td class="num neg" data-role="amount">1 840.50</td><td class="num" data-role="amount"></td></tr>
+        <tr><td class="mono" data-role="date">2026-12-15</td><td class="mono" data-label="Type">NCHG</td><td class="mono" data-label="Reference">NONREF</td><td data-role="text">Monthly account fee</td><td class="num neg" data-role="amount">35.00</td><td class="num" data-role="amount"></td></tr>
+        <tr><td class="mono" data-role="date">2026-12-16</td><td class="mono" data-label="Type">NTRF</td><td class="mono" data-label="Reference">REFUND-4471</td><td data-role="text">Northwind SARL, refund 4471</td><td class="num" data-role="amount"></td><td class="num" data-role="amount">320.75</td></tr>
       </tbody>
-      <tfoot><tr><td></td><td></td><td></td><th scope="row">Turnover</th><td class="num neg">1 875.50</td><td class="num">12 820.75</td></tr></tfoot>
+      <tfoot><tr><td></td><td></td><td></td><th scope="row">Turnover</th><td class="num neg" data-role="amount">1 875.50</td><td class="num" data-role="amount">12 820.75</td></tr></tfoot>
     </table>
   </div>
   <p class="closing"><span class="check"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="2"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Balance check passed</span><span><span>CLOSING </span><b>35 945.25 EUR</b></span></p>

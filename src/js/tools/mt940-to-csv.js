@@ -30,8 +30,8 @@ setupStatementTool({
         items: [
           ['Account', st.account ?? '–'],
           ['Statement', st.statementNumber ?? '–'],
-          ['Opening balance', st.opening ? balanceText(st.opening.credit, st.opening.amount, st.opening.currency) : '–'],
-          ['Closing balance', st.closing ? balanceText(st.closing.credit, st.closing.amount, st.closing.currency) : '–'],
+          ['Opening balance', st.opening ? balanceText(st.opening.credit, st.opening.amount, st.opening.currency) : '–', 'money'],
+          ['Closing balance', st.closing ? balanceText(st.closing.credit, st.closing.amount, st.closing.currency) : '–', 'money'],
           ['Entries', st.transactions.length],
           ...(st.check ? [] : [['Balance check', 'not possible']]),
         ],

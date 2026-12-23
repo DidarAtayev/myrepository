@@ -1,5 +1,6 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
+import { groupDigits } from '../lib/money.js';
 import { decodeText } from '../lib/text.js';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
@@ -41,14 +42,26 @@ export function kvTable(rows) {
   );
 }
 
+/**
+ * An amount set for reading: "12500.00 EUR" is shown as 12 500.00 EUR. The gaps are drawn by the
+ * stylesheet and the text itself is unchanged, so an amount copied from the page has no spaces in it.
+ */
+export function figure(text) {
+  const m = /^(-?)(\d{4,})((?:\.\d+)?)(.*)$/s.exec(String(text));
+  if (!m) return String(text);
+  const [, sign, whole, fraction, rest] = m;
+  return [h('span', { class: 'fig' }, sign, groupDigits(whole).map((group) => h('span', null, group)), fraction), rest];
+}
+
 /** Row of labelled figures. items: [[label, value], ...] */
 export function stats(items) {
   return h('dl', { class: 'stats' }, items.map(([label, value]) => h('div', { class: 'stat' }, h('dt', null, label), h('dd', null, value))));
 }
 
 /**
- * Data table. columns: [{ key, label, class?, role? }], rows: objects.
+ * Data table. columns: [{ key, label, class?, role?, format? }], rows: objects.
  * Each cell carries its column label and role, which the stylesheet uses to stack a row on a phone.
+ * format(value) may return the nodes to show in place of the plain value.
  */
 export function dataTable(columns, rows, { cellClass, tableClass } = {}) {
   return h(
@@ -73,7 +86,7 @@ export function dataTable(columns, rows, { cellClass, tableClass } = {}) {
                   'data-label': c.label,
                   'data-role': c.role,
                 },
-                row[c.key] ?? '',
+                c.format ? c.format(row[c.key] ?? '') : (row[c.key] ?? ''),
               ),
             ),
           ),
@@ -191,7 +204,8 @@ export function wireInput({ samples = {}, run, live = true }) {
     delete input.dataset.filename;
     trigger();
   };
-  fromLink();
+  // Not before this function has returned: a tool's run() may use what it returns.
+  queueMicrotask(fromLink);
   window.addEventListener('hashchange', fromLink);
   if (live) input.addEventListener('input', debounce(trigger, 250));
   for (const control of document.querySelectorAll('.options select, .options input')) {

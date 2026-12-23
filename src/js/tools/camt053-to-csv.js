@@ -38,6 +38,7 @@ setupStatementTool({
           ...st.balances.map((b) => [
             `${balanceTypeName(b.type) ?? b.type} balance`,
             `${balanceText(b.credit, b.amount, b.currency)}${b.date ? ` on ${b.date}` : ''}`,
+            'money',
           ]),
           ['Entries', st.entries.length],
         ],

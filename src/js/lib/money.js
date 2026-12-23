@@ -17,6 +17,13 @@ export function fromUnits(units) {
   return `${units < 0n ? '-' : ''}${digits.slice(0, -SCALE)}.${frac}`;
 }
 
+/** The digits of a whole number in groups of three, counted from the right: "12500" gives ["12", "500"]. */
+export function groupDigits(digits) {
+  const groups = [];
+  for (let end = digits.length; end > 0; end -= 3) groups.unshift(digits.slice(Math.max(0, end - 3), end));
+  return groups;
+}
+
 /**
  * Does opening + movements equal closing? Each argument is { credit, amount }.
  * Returns { balanced, opening, movement, expected, reported, difference } as text amounts,

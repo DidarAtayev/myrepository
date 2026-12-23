@@ -1,6 +1,6 @@
 // Shared page logic for the statement converters (MT940 and camt.053).
 import { toCsv } from '../lib/csv.js';
-import { $, copyText, dataTable, download, h, notice, show, stats, wireInput } from './ui.js';
+import { $, copyText, dataTable, download, figure, h, notice, show, stats, wireInput } from './ui.js';
 
 const PREVIEW_ROWS = 500;
 
@@ -11,17 +11,17 @@ function verdict(check, currency, mismatchHint) {
   if (check.balanced) {
     // The sum itself, so the reader can see what was compared: opening, then the entries, then closing.
     const down = check.movement.startsWith('-');
-    const sum = `${check.opening} ${down ? '−' : '+'} ${check.movement.replace('-', '')} = ${money(check.reported)}`;
+    const sum = [figure(check.opening), down ? ' − ' : ' + ', figure(check.movement.replace('-', '')), ' = ', figure(money(check.reported))];
     return h('p', { class: 'verdict ok' }, h('strong', null, 'Balance check passed'), h('span', { title: 'Opening balance, plus or minus the entries, equals the closing balance' }, sum));
   }
   return h(
     'div',
     { class: 'verdict bad', role: 'alert' },
-    h('p', null, h('strong', null, 'Balance check failed'), h('span', null, `difference ${money(check.difference)}`)),
+    h('p', null, h('strong', null, 'Balance check failed'), h('span', null, 'difference ', figure(money(check.difference)))),
     stats([
-      ['Opening + entries', money(check.expected)],
-      ['Statement says', money(check.reported)],
-      ['Difference', money(check.difference)],
+      ['Opening + entries', figure(money(check.expected))],
+      ['Statement says', figure(money(check.reported))],
+      ['Difference', figure(money(check.difference))],
     ]),
     h('p', { class: 'sub' }, mismatchHint),
   );
@@ -29,7 +29,8 @@ function verdict(check, currency, mismatchHint) {
 
 /**
  * convert(text) must return { summaries, rows, warnings }, where each summary is
- * { items: [[label, value], ...], check?: { balanced, expected, reported, difference }, currency? }.
+ * { items: [[label, value, 'money'?], ...], check?: { balanced, expected, reported, difference }, currency? }.
+ * An item marked 'money' is an amount, and is shown with its thousands set apart.
  * columns: [{ key, label, numeric?, class?, role?, fold? }]. A column marked `fold` is left out of
  * the table on the page when it has the same value on every row; the CSV always has every column.
  */
@@ -65,25 +66,28 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
       const value = (row, c) => String(row[c.key] ?? '');
       const folded = columns.filter((c) => c.fold && rows.length > 0 && rows.every((row) => value(row, c) === value(rows[0], c)));
       const shown = columns.filter((c) => !folded.includes(c));
-      const same = folded.filter((c) => value(rows[0], c) !== '');
+      // What the summary above already shows (the account, the currency) is named here without its value.
+      const above = summaries.flatMap((s) => s.items.map((item) => String(item[1])));
+      const same = folded
+        .filter((c) => value(rows[0], c) !== '')
+        .map((c) => (above.some((text) => text.includes(value(rows[0], c))) ? c.label.toLowerCase() : `${c.label.toLowerCase()} (${value(rows[0], c)})`));
 
       show(
         warnings.map((w) => notice('warn', w)),
         rows.length === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
         // The download comes first, so it is on screen as soon as the file has been read.
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
-        summaries.map((s) => [stats(s.items), verdict(s.check, s.currency, mismatchHint)]),
+        summaries.map((s) => [
+          stats(s.items.map(([label, text, kind]) => [label, kind === 'money' ? figure(text) : text])),
+          verdict(s.check, s.currency, mismatchHint),
+        ]),
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Entries')) : null,
         same.length
-          ? h(
-              'p',
-              { class: 'hint' },
-              `Same on every row, so left out of this table: ${same.map((c) => `${c.label.toLowerCase()} ${value(rows[0], c)}`).join(', ')}. The CSV file has every column.`,
-            )
+          ? h('p', { class: 'hint' }, `The CSV has all ${columns.length} columns. The same on every row and not repeated here: ${same.join(', ')}.`)
           : null,
         rows.length
           ? dataTable(
-              shown.map((c) => ({ ...c, class: c.numeric ? 'num' : c.class })),
+              shown.map((c) => ({ ...c, class: c.numeric ? 'num' : c.class, format: c.numeric ? figure : undefined })),
               rows.slice(0, PREVIEW_ROWS),
               { tableClass: 'entries', cellClass: (c, row) => (c.numeric && String(row[c.key]).startsWith('-') ? 'neg' : null) },
             )

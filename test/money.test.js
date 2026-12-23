@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceCheck, fromUnits, toUnits } from '../src/js/lib/money.js';
+import { balanceCheck, fromUnits, groupDigits, toUnits } from '../src/js/lib/money.js';
 
 test('reads decimal amounts exactly', () => {
   assert.equal(toUnits('12500.00'), 1250000000n);
@@ -36,4 +36,13 @@ test('gives the gap when the closing balance is off, whichever way', () => {
 
 test('does not guess when an amount cannot be read', () => {
   assert.equal(balanceCheck({ credit: true, amount: '100.00' }, [{ credit: true, amount: 'n/a' }], { credit: true, amount: '100.00' }), null);
+});
+
+test('groupDigits sets a whole number in groups of three from the right', () => {
+  assert.deepEqual(groupDigits('7'), ['7']);
+  assert.deepEqual(groupDigits('999'), ['999']);
+  assert.deepEqual(groupDigits('1840'), ['1', '840']);
+  assert.deepEqual(groupDigits('12500'), ['12', '500']);
+  assert.deepEqual(groupDigits('1234567890'), ['1', '234', '567', '890']);
+  assert.equal(groupDigits('35945').join(''), '35945');
 });
