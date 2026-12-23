@@ -1,0 +1,39 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">IBAN, or a list with one per line</label>
+    <div class="actions">
+      <button type="button" class="btn" data-sample="one">One IBAN</button>
+      <button type="button" class="btn" data-sample="list">A list</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" class="short" rows="4" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="GE29 NB00 0000 0101 9049 17"></textarea>
+  <p class="hint">Spaces and lower-case letters are fine. Separate several IBANs with line breaks, commas or semicolons.</p>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>What the validator checks</h2>
+  <ol>
+    <li><strong>Country.</strong> The first two letters must be a country that is in the IBAN registry.</li>
+    <li><strong>Length.</strong> Every country has one fixed length, from 15 characters (Norway) to 33.</li>
+    <li><strong>Layout.</strong> Each position of the domestic part must be a digit, a letter or either, as the country defines.</li>
+    <li><strong>Check digits.</strong> Characters 3 and 4 are calculated from all the others with the mod-97 method. One wrong character makes them fail.</li>
+  </ol>
+  <p>When only the check digits are wrong, the result shows the digits that the rest of the number would require. That usually means one character was mistyped.</p>
+
+  <h2>How an IBAN is built</h2>
+  <p>An IBAN has three parts: a two-letter country code, two check digits, and the BBAN, the domestic account number, which normally starts with the bank code. In <code>GE29 NB00 0000 0101 9049 17</code>, <code>GE</code> is Georgia, <code>29</code> are the check digits and <code>NB0000000101904917</code> is the BBAN: two letters for the bank followed by sixteen digits for the account.</p>
+  <p>On paper an IBAN is written in groups of four characters. In files and messages it is written without spaces.</p>
+
+  <h2>IBAN formats by country</h2>
+  <p>In the layout column, <code>n</code> stands for digits, <code>a</code> for capital letters and <code>c</code> for letters or digits; <code>4!n</code> means exactly four digits.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Country</th><th scope="col">Code</th><th scope="col" class="num">Length</th><th scope="col">BBAN layout</th></tr></thead>
+      <tbody>
+{{iban-formats}}
+      </tbody>
+    </table>
+  </div>
+</article>

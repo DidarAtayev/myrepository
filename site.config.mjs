@@ -1,0 +1,228 @@
+// Site-wide settings and the tool registry. Everything a page needs besides its body
+// (which lives in src/pages/<slug>.html) is declared here.
+
+export const site = {
+  // Working title: change it here once a brand and a domain are chosen.
+  name: 'Payment Message Tools',
+  tagline: 'Read, check and convert payment messages and bank files in your browser',
+  description:
+    'Free browser-based tools for payment messages and bank files: SWIFT MT parser, MT940 and camt.053 to CSV converters, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser. Nothing is uploaded.',
+  // Absolute site address without a trailing slash, e.g. https://example.com.
+  // Set it with the SITE_URL environment variable; canonical links and the sitemap need it.
+  url: (process.env.SITE_URL ?? '').replace(/\/+$/, ''),
+  lang: 'en',
+};
+
+export const groups = [
+  {
+    id: 'statements',
+    title: 'Bank statements',
+    intro: 'Turn statement files from your bank into a spreadsheet.',
+  },
+  {
+    id: 'messages',
+    title: 'Payment messages and accounts',
+    intro: 'Read SWIFT and ISO 20022 messages without counting fields by hand.',
+  },
+  {
+    id: 'cards',
+    title: 'Card payments',
+    intro: 'Decode what terminals, switches and issuers send each other.',
+  },
+];
+
+export const tools = [
+  {
+    slug: 'mt940-to-csv',
+    group: 'statements',
+    name: 'MT940 to CSV converter',
+    title: 'MT940 to CSV / Excel converter – free, runs in your browser',
+    h1: 'MT940 to CSV converter',
+    lead: 'Turn an MT940 bank statement into a table you can open in Excel. The file is read on your device and is never uploaded.',
+    description:
+      'Convert MT940, MT942 and MT950 bank statements to CSV for Excel. Works in the browser: the statement never leaves your computer. Checks that the statement balances.',
+    blurb: 'MT940, MT942 and MT950 statements to a spreadsheet, with a balance check.',
+    faqs: [
+      [
+        'Is my bank statement uploaded anywhere?',
+        'No. The conversion is done by JavaScript running in your browser. The page makes no network requests with your data, and it keeps working if you disconnect from the internet after it has loaded.',
+      ],
+      [
+        'Excel shows everything in one column. What do I do?',
+        'Choose “Semicolon” as the separator and “Comma” as the decimal mark before downloading. That is the format Excel expects in most European regional settings. With English (US or UK) settings, keep comma and dot.',
+      ],
+      [
+        'What does the balance check do?',
+        'It adds every statement line to the opening balance (field 60F) and compares the result with the closing balance (field 62F). If they differ, a line is missing or could not be read, and the converter tells you so instead of producing a quietly incomplete file.',
+      ],
+      [
+        'Can I convert a file with several statements?',
+        'Yes. Banks often put one statement per day or per account in the same file. All of them are converted, and the account and statement number are repeated on every row so you can filter.',
+      ],
+    ],
+  },
+  {
+    slug: 'camt053-to-csv',
+    group: 'statements',
+    name: 'camt.053 to CSV converter',
+    title: 'camt.053 to CSV / Excel converter – free, runs in your browser',
+    h1: 'camt.053 to CSV converter',
+    lead: 'Turn an ISO 20022 account statement (camt.053, camt.052 or camt.054 XML) into a table for Excel. The file stays on your device.',
+    description:
+      'Convert camt.053, camt.052 and camt.054 XML bank statements to CSV for Excel. Counterparty, IBAN, references and remittance text in separate columns. Nothing is uploaded.',
+    blurb: 'ISO 20022 XML statements (camt.052, camt.053, camt.054) to a spreadsheet.',
+    faqs: [
+      [
+        'Which camt versions are supported?',
+        'camt.052, camt.053 and camt.054 from version .001.02 on, including .001.08, which most banks send today. The converter reads elements by name, so it copes with the differences between versions, such as the party being wrapped in a Pty element in newer ones.',
+      ],
+      [
+        'Is the XML file uploaded?',
+        'No. The file is parsed by JavaScript in your browser and the page sends your data nowhere.',
+      ],
+      [
+        'How are batch entries handled?',
+        'When one booked entry covers several transactions and each of them carries its own amount, you get one row per transaction. If the individual amounts are missing, the entry is exported as a single row and the converter says so.',
+      ],
+      [
+        'What is the difference between camt.052, camt.053 and camt.054?',
+        'camt.053 is the end-of-day statement with booked entries and balances. camt.052 is an intraday report and may contain pending entries. camt.054 notifies single debits and credits and has no balances.',
+      ],
+    ],
+  },
+  {
+    slug: 'swift-mt-parser',
+    group: 'messages',
+    name: 'SWIFT MT parser',
+    title: 'SWIFT MT message parser online – MT103, MT202, MT940 explained field by field',
+    h1: 'SWIFT MT message parser',
+    lead: 'Paste a SWIFT FIN message and get every block and field named and broken down. Works for MT103, MT202, MT9xx and other text-block messages.',
+    description:
+      'Free online SWIFT MT parser. Paste an MT103, MT202, MT940 or other FIN message and see headers, field names, dates, currencies and amounts decoded. Runs in your browser.',
+    blurb: 'MT103, MT202, MT9xx: headers, field names, amounts and parties decoded.',
+    faqs: [
+      [
+        'Do I need the full message with headers?',
+        'No. You can paste the complete message with blocks {1:} to {5:}, or only the field lines that start with a tag such as :20:. Without headers the parser recognises MT103 and statement messages from their fields.',
+      ],
+      [
+        'Does the parser validate the message against the SWIFT standard?',
+        'No. It reads and explains the message; it does not apply network validation rules, so a message that parses here can still be rejected by SWIFT. Use it to understand a message, not to certify one.',
+      ],
+      [
+        'What do OUR, SHA and BEN in field 71A mean?',
+        'They say who pays the transfer charges. OUR: the ordering customer pays all charges. SHA: each side pays its own bank. BEN: the beneficiary pays all charges, which are deducted from the amount.',
+      ],
+    ],
+  },
+  {
+    slug: 'iso20022-xml-viewer',
+    group: 'messages',
+    name: 'ISO 20022 XML viewer',
+    title: 'ISO 20022 XML viewer – read pacs.008, pain.001 and camt messages',
+    h1: 'ISO 20022 XML viewer',
+    lead: 'Paste a pacs, pain or camt message and read it as a tree with full element names instead of abbreviations, plus a summary of each payment.',
+    description:
+      'Free online ISO 20022 viewer. Paste pacs.008, pacs.009, pain.001 or camt XML and see full element names, a readable tree and the key facts of each payment. Runs in your browser.',
+    blurb: 'pacs.008, pain.001, camt: a readable tree with full element names.',
+    faqs: [
+      [
+        'Which messages can I open?',
+        'Any well-formed ISO 20022 XML message. Payment and statement messages (pacs, pain, camt) get full element names and a summary; for other business areas the tree is still shown, with names where they are known.',
+      ],
+      [
+        'Does the viewer validate against the XSD schema?',
+        'No. It checks that the XML is well formed and reports the line of the first error, but it does not validate against the message schema or market-practice rules such as CBPR+.',
+      ],
+      [
+        'What is the difference between pacs.008 and pain.001?',
+        'pain.001 is sent by a customer to its bank to initiate a payment. pacs.008 is the interbank message that carries the same customer payment from bank to bank, and replaces the MT103.',
+      ],
+    ],
+  },
+  {
+    slug: 'iban-validator',
+    group: 'messages',
+    name: 'IBAN validator',
+    title: 'IBAN validator – check one IBAN or a whole list',
+    h1: 'IBAN validator',
+    lead: 'Check the length, structure and check digits of an IBAN. Paste one IBAN or a list with one per line.',
+    description:
+      'Free IBAN validator for all countries in the IBAN registry. Checks country format, length and mod-97 check digits, for one IBAN or a list. Runs in your browser, nothing is sent.',
+    blurb: 'Length, country structure and check digits, for one IBAN or a list.',
+    faqs: [
+      [
+        'Does a valid IBAN mean the account exists?',
+        'No. Validation proves that the number is well formed: the country uses IBANs, the length and layout are right and the check digits match. Only the bank can confirm that the account exists and who owns it.',
+      ],
+      [
+        'How are the check digits calculated?',
+        'The first four characters are moved to the end, letters are replaced by numbers (A = 10 … Z = 35), and the resulting number must leave a remainder of 1 when divided by 97. This catches every single mistyped character and almost all swapped pairs.',
+      ],
+      [
+        'Why is my IBAN reported as an unknown country?',
+        'Not every country uses IBANs. The United States, Canada, Australia and most of Asia identify accounts differently, so there is no IBAN format to check against.',
+      ],
+    ],
+  },
+  {
+    slug: 'emv-tlv-decoder',
+    group: 'cards',
+    name: 'EMV TLV decoder',
+    title: 'EMV TLV decoder online – tags, TVR, TSI, AIP and CVM results explained',
+    h1: 'EMV TLV decoder',
+    lead: 'Paste BER-TLV data from a chip or contactless transaction. Every tag is named and TVR, TSI, AIP, CVM results and other bit fields are spelled out.',
+    description:
+      'Free online EMV TLV decoder. Paste hex from field 55 or a card response and see tag names, nested templates and bit-by-bit decoding of TVR, TSI, AIP, CVM results and CID.',
+    blurb: 'BER-TLV to named tags, with TVR, TSI, AIP and CVM results spelled out.',
+    faqs: [
+      [
+        'What can I paste?',
+        'Hex-encoded BER-TLV data: the content of ISO 8583 field 55, a response to SELECT, READ RECORD or GENERATE AC, or a list of tags from a terminal log. Spaces, line breaks and 0x prefixes are ignored.',
+      ],
+      [
+        'Is it safe to paste card data here?',
+        'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS.',
+      ],
+      [
+        'A tag is shown as unknown. Why?',
+        'The dictionary covers the tags defined by EMV and the common contactless ones. Payment schemes and issuers define their own private tags (often starting with DF or 9F5x–9F7x) whose meaning depends on the scheme, so they are shown as raw hex.',
+      ],
+    ],
+  },
+  {
+    slug: 'iso8583-parser',
+    group: 'cards',
+    name: 'ISO 8583 parser',
+    title: 'ISO 8583 message parser online – bitmap and fields decoded',
+    h1: 'ISO 8583 message parser',
+    lead: 'Paste a card message as a hex dump or as text. The parser works out the encoding, decodes the bitmap and lists every field, including EMV data in field 55.',
+    description:
+      'Free online ISO 8583 parser. Decodes MTI, bitmap and data elements from ASCII, BCD or EBCDIC messages, explains response codes and expands EMV tags in field 55. Runs in your browser.',
+    blurb: 'MTI, bitmap and data elements from ASCII, BCD or EBCDIC messages.',
+    faqs: [
+      [
+        'My message does not parse. What should I check?',
+        'ISO 8583 defines the fields but not how they are put on the wire, so every network has its own dialect. Try the other encodings, and remove any transport header first: a two-byte length prefix or a five-byte TPDU can be skipped with the “Header bytes to skip” setting. The parser shows the fields it managed to read and where it stopped.',
+      ],
+      [
+        'Which version of the standard is used?',
+        'The field definitions follow ISO 8583:1987, which is what most card networks are based on. Private fields (48, 60–63, 120–127) are shown as text because their layout is defined by each network.',
+      ],
+      [
+        'Is it safe to paste real messages?',
+        'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block: prefer test traffic, and mask live data before you share a screenshot.',
+      ],
+    ],
+  },
+];
+
+export const pages = [
+  {
+    slug: 'privacy',
+    title: 'Privacy – your data stays in your browser',
+    h1: 'Privacy',
+    description:
+      'These tools process payment messages and bank statements in your browser. Nothing you paste or open is uploaded, stored or logged.',
+  },
+];

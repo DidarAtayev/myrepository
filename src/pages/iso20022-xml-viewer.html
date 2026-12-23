@@ -1,0 +1,38 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">ISO 20022 XML message</label>
+    <div class="actions">
+      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".xml,text/xml,application/xml"></label>
+      <button type="button" class="btn" data-sample="pacs008">pacs.008 sample</button>
+      <button type="button" class="btn" data-sample="camt053">camt.053 sample</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the XML here, or drop a file onto this box.&#10;&#10;&lt;Document xmlns=&quot;urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08&quot;&gt;&#10;  &lt;FIToFICstmrCdtTrf&gt;&#10;    …&#10;  &lt;/FIToFICstmrCdtTrf&gt;&#10;&lt;/Document&gt;"></textarea>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>Reading an ISO 20022 message</h2>
+  <p>ISO 20022 messages are XML documents whose element names are abbreviations: <code>CdtTrfTxInf</code> is “Credit Transfer Transaction Information”, <code>IntrBkSttlmAmt</code> is “Interbank Settlement Amount”, <code>Dbtr</code> is the debtor and <code>Cdtr</code> the creditor. The viewer replaces the abbreviations with the full names and keeps the original tag next to them, so you can find the same place in the raw file.</p>
+  <p>The message type is taken from the namespace of the <code>Document</code> element. In <code>pacs.008.001.08</code>, <code>pacs</code> is the business area (payments clearing and settlement), <code>008</code> the message, <code>001</code> the variant and <code>08</code> the version.</p>
+
+  <h2>Messages you will meet most often</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Message</th><th scope="col">Name</th><th scope="col">MT equivalent</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">pain.001</td><td>Customer Credit Transfer Initiation</td><td>MT101</td></tr>
+        <tr><td class="mono">pacs.008</td><td>FI to FI Customer Credit Transfer</td><td>MT103</td></tr>
+        <tr><td class="mono">pacs.009</td><td>Financial Institution Credit Transfer</td><td>MT202, MT202 COV</td></tr>
+        <tr><td class="mono">pacs.002</td><td>Payment Status Report</td><td>–</td></tr>
+        <tr><td class="mono">pacs.004</td><td>Payment Return</td><td>MT103 or MT202 return</td></tr>
+        <tr><td class="mono">camt.052</td><td>Bank to Customer Account Report (intraday)</td><td>MT942</td></tr>
+        <tr><td class="mono">camt.053</td><td>Bank to Customer Statement</td><td>MT940, MT950</td></tr>
+        <tr><td class="mono">camt.054</td><td>Bank to Customer Debit Credit Notification</td><td>MT900, MT910</td></tr>
+        <tr><td class="mono">camt.056</td><td>Payment Cancellation Request</td><td>MT192, MT292</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>For a statement you want in a spreadsheet, the <a href="{{root}}camt053-to-csv/">camt.053 converter</a> is quicker than reading the tree. For the older format, see the <a href="{{root}}swift-mt-parser/">SWIFT MT parser</a>.</p>
+</article>

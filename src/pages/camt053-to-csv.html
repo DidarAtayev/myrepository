@@ -1,0 +1,51 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">camt.053 XML</label>
+    <div class="actions">
+      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".xml,.camt,.camt053,text/xml,application/xml"></label>
+      <button type="button" class="btn" data-sample="camt053">Load sample</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the XML here, or drop a file onto this box.&#10;&#10;&lt;Document xmlns=&quot;urn:iso:std:iso:20022:tech:xsd:camt.053.001.08&quot;&gt;&#10;  &lt;BkToCstmrStmt&gt;&#10;    …&#10;  &lt;/BkToCstmrStmt&gt;&#10;&lt;/Document&gt;"></textarea>
+  <div class="options">
+    <label>Column separator
+      <select id="delimiter">
+        <option value=",">Comma (English Excel)</option>
+        <option value=";">Semicolon (European Excel)</option>
+        <option value="&#9;">Tab</option>
+      </select>
+    </label>
+    <label>Decimal mark
+      <select id="decimal">
+        <option value=".">Dot: 1234.56</option>
+        <option value=",">Comma: 1234,56</option>
+      </select>
+    </label>
+  </div>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>How to convert a camt.053 file to Excel</h2>
+  <ol>
+    <li>Export the statement from your online banking as camt.053 (an <code>.xml</code> file, sometimes inside a <code>.zip</code>: unpack it first).</li>
+    <li>Open the file with the button above, drop it onto the text box, or paste the XML.</li>
+    <li>Pick the column separator and decimal mark that match your Excel, then press <strong>Download CSV</strong>.</li>
+  </ol>
+  <p>Debits are written as negative amounts and credits as positive ones. Every statement in the file is converted, and the account and statement identifier are repeated on each row.</p>
+
+  <h2>What is camt.053</h2>
+  <p>camt.053 is the ISO 20022 “Bank to Customer Statement”: the XML successor of the MT940. Banks in the SEPA area and, with the worldwide move to ISO 20022, banks elsewhere deliver end-of-day statements in this format. It carries far more structure than MT940: the counterparty’s name and account, the end-to-end reference and the remittance information each have their own element instead of being squeezed into free text.</p>
+  <p>The main building blocks are:</p>
+  <ul>
+    <li><code>Stmt</code> – one statement for one account, with its identifier and creation time.</li>
+    <li><code>Bal</code> – balances; <code>OPBD</code> is the opening booked balance and <code>CLBD</code> the closing booked balance.</li>
+    <li><code>Ntry</code> – one booked entry: amount, credit or debit indicator, booking date and value date.</li>
+    <li><code>TxDtls</code> – the transaction behind an entry: references, parties, accounts and remittance information.</li>
+  </ul>
+
+  <h2>Columns in the result</h2>
+  <p>Account, statement, booking date, value date, debit or credit, signed amount, currency, status, reversal flag, counterparty name and account, end-to-end ID, bank reference, bank transaction code (domain/family/sub-family) and a description built from the remittance and additional information.</p>
+  <p>The counterparty is the other side of the payment: the debtor for incoming money and the creditor for outgoing money. For an older MT940 file use the <a href="{{root}}mt940-to-csv/">MT940 converter</a>; to read the XML itself, open it in the <a href="{{root}}iso20022-xml-viewer/">ISO 20022 viewer</a>.</p>
+</article>

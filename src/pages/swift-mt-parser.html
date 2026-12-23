@@ -1,0 +1,42 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">SWIFT MT message</label>
+    <div class="actions">
+      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".txt,.fin,.swi,.sta,.out,text/plain"></label>
+      <button type="button" class="btn" data-sample="mt103">MT103 sample</button>
+      <button type="button" class="btn" data-sample="mt940">MT940 sample</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a message with or without headers.&#10;&#10;{1:F01EXMPGE20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{4:&#10;:20:PAY-2026-000123&#10;:23B:CRED&#10;:32A:261215EUR12500,00&#10;…&#10;-}"></textarea>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>How a SWIFT MT message is built</h2>
+  <p>A FIN message consists of up to five blocks, each wrapped in braces:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Block</th><th scope="col">Name</th><th scope="col">Contains</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">{1:}</span></td><td>Basic header</td><td>Application, the sender’s logical terminal (BIC plus terminal code), session and sequence numbers</td></tr>
+        <tr><td><span class="tagchip">{2:}</span></td><td>Application header</td><td>Input or output, the message type (103, 202, 940 …), the other party’s address and the priority</td></tr>
+        <tr><td><span class="tagchip">{3:}</span></td><td>User header</td><td>Optional service fields, such as the UETR in tag 121 and the STP flag in tag 119</td></tr>
+        <tr><td><span class="tagchip">{4:}</span></td><td>Text</td><td>The business content: one field per tag, such as <code>:32A:</code> for value date, currency and amount</td></tr>
+        <tr><td><span class="tagchip">{5:}</span></td><td>Trailer</td><td>Checksum and flags such as possible duplicate emission</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>The fields of an MT103</h2>
+  <p>The MT103, the single customer credit transfer, is the message most people need to read. Its key fields are:</p>
+  <ul>
+    <li><code>:20:</code> sender’s reference, and <code>:23B:</code> bank operation code (normally <code>CRED</code>).</li>
+    <li><code>:32A:</code> value date, currency and interbank settled amount, for example <code>261215EUR12500,00</code>. The date is YYMMDD and the decimal mark is a comma.</li>
+    <li><code>:50K:</code> or <code>:50F:</code> ordering customer, and <code>:59:</code> beneficiary customer: account on the first line, then name and address.</li>
+    <li><code>:52A:</code>, <code>:56A:</code>, <code>:57A:</code> the ordering institution, the intermediary and the account-with institution, identified by BIC.</li>
+    <li><code>:70:</code> remittance information for the beneficiary, and <code>:72:</code> bank-to-bank information.</li>
+    <li><code>:71A:</code> details of charges: <code>OUR</code>, <code>SHA</code> or <code>BEN</code>.</li>
+  </ul>
+  <p>Cross-border payments are moving from MT to ISO 20022, where the MT103 becomes a pacs.008. To read that format, use the <a href="{{root}}iso20022-xml-viewer/">ISO 20022 XML viewer</a>. To turn an MT940 statement into a spreadsheet, use the <a href="{{root}}mt940-to-csv/">MT940 converter</a>.</p>
+</article>

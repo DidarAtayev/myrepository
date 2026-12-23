@@ -1,0 +1,152 @@
+// Small DOM helpers shared by the tool pages.
+// User-supplied data is always inserted as text nodes, never as HTML.
+
+export const $ = (selector, root = document) => root.querySelector(selector);
+
+/** h('td', { class: 'num' }, 'text', childNode, ...) */
+export function h(tag, attrs, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs ?? {})) {
+    if (value === false || value == null) continue;
+    if (key === 'class') node.className = value;
+    else if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? '' : value);
+  }
+  for (const kid of kids.flat(Infinity)) {
+    if (kid == null || kid === false) continue;
+    node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  }
+  return node;
+}
+
+export function debounce(fn, ms = 200) {
+  let timer;
+  return (...args) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn(...args), ms);
+  };
+}
+
+export function notice(kind, text) {
+  return h('p', { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : null }, text);
+}
+
+/** Two-column table of [label, value] rows. */
+export function kvTable(rows) {
+  return h(
+    'table',
+    { class: 'kv' },
+    h('tbody', null, rows.map(([label, value]) => h('tr', null, h('th', { scope: 'row' }, label), h('td', null, value)))),
+  );
+}
+
+/** Row of labelled figures. items: [[label, value], ...] */
+export function stats(items) {
+  return h('dl', { class: 'stats' }, items.map(([label, value]) => h('div', { class: 'stat' }, h('dt', null, label), h('dd', null, value))));
+}
+
+/** Data table. columns: [{ key, label, class? }], rows: objects. */
+export function dataTable(columns, rows, { cellClass } = {}) {
+  return h(
+    'div',
+    { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Results table' },
+    h(
+      'table',
+      null,
+      h('thead', null, h('tr', null, columns.map((c) => h('th', { class: c.class, scope: 'col' }, c.label)))),
+      h(
+        'tbody',
+        null,
+        rows.map((row) =>
+          h('tr', null, columns.map((c) => h('td', { class: [c.class, cellClass?.(c, row)].filter(Boolean).join(' ') || null }, row[c.key] ?? ''))),
+        ),
+      ),
+    ),
+  );
+}
+
+export function download(filename, text, mime = 'text/plain') {
+  const url = URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` }));
+  const link = h('a', { href: url, download: filename });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function copyText(text, button) {
+  const original = button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = 'Copied';
+  } catch {
+    button.textContent = 'Copy failed';
+  }
+  setTimeout(() => (button.textContent = original), 1400);
+}
+
+function readFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error);
+    reader.readAsText(file);
+  });
+}
+
+/**
+ * Wires the standard tool controls:
+ *  #input (textarea), [data-sample] buttons, #clear, optional #file (file input).
+ * Dropping a file on the textarea loads it. `run` is called whenever the input changes.
+ */
+export function wireInput({ samples = {}, run, live = true }) {
+  const input = $('#input');
+  const trigger = () => run(input.value);
+  const load = async (file) => {
+    if (!file) return;
+    input.value = await readFile(file);
+    input.dataset.filename = file.name;
+    trigger();
+  };
+
+  for (const button of document.querySelectorAll('[data-sample]')) {
+    button.addEventListener('click', () => {
+      input.value = samples[button.dataset.sample] ?? '';
+      delete input.dataset.filename;
+      trigger();
+    });
+  }
+  $('#clear')?.addEventListener('click', () => {
+    input.value = '';
+    delete input.dataset.filename;
+    trigger();
+    input.focus();
+  });
+  $('#file')?.addEventListener('change', (e) => {
+    load(e.target.files[0]);
+    e.target.value = '';
+  });
+  input.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    input.classList.add('dragover');
+  });
+  input.addEventListener('dragleave', () => input.classList.remove('dragover'));
+  input.addEventListener('drop', (e) => {
+    const file = e.dataTransfer?.files?.[0];
+    input.classList.remove('dragover');
+    if (file) {
+      e.preventDefault();
+      load(file);
+    }
+  });
+  if (live) input.addEventListener('input', debounce(trigger, 250));
+  for (const control of document.querySelectorAll('.options select, .options input')) {
+    control.addEventListener('change', trigger);
+  }
+  return { input, trigger };
+}
+
+/** Replaces the content of the output panel. */
+export function show(...nodes) {
+  $('#output').replaceChildren(...nodes.flat(Infinity).filter(Boolean));
+}

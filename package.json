@@ -1,0 +1,15 @@
+{
+  "name": "payment-message-tools",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based tools for payment messages and bank files: SWIFT MT, ISO 20022, MT940/camt.053 statements, IBAN, EMV TLV and ISO 8583.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test \"test/*.test.js\"",
+    "serve": "node build.mjs && python3 -m http.server -d dist 8080"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

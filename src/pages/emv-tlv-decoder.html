@@ -1,0 +1,41 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">TLV data in hex</label>
+    <div class="actions">
+      <button type="button" class="btn" data-sample="auth">Authorisation data</button>
+      <button type="button" class="btn" data-sample="fci">SELECT response</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="9F2608 1A2B3C4D5E6F7081 9F2701 80 9505 0000048000 …"></textarea>
+  <p class="hint">Spaces, line breaks and <code>0x</code> prefixes are ignored.</p>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>How BER-TLV works</h2>
+  <p>EMV cards and terminals exchange data as TLV objects: a <strong>tag</strong> that says what the data is, a <strong>length</strong> in bytes, and the <strong>value</strong>.</p>
+  <ul>
+    <li><strong>Tag.</strong> One byte, or more when the lower five bits of the first byte are all ones (<code>9F26</code>, <code>5F2A</code>, <code>BF0C</code>). Bit 6 of the first byte marks a template, whose value is itself a list of TLV objects.</li>
+    <li><strong>Length.</strong> One byte up to 127. For longer values the first byte is <code>81</code> or <code>82</code> and the next one or two bytes hold the length.</li>
+    <li><strong>Value.</strong> As many bytes as the length says.</li>
+  </ul>
+  <p>For example <code>9F02 06 000000012500</code> is tag 9F02 (Amount, Authorised), six bytes long, with the amount 125.00 in the transaction currency.</p>
+
+  <h2>The tags that explain a declined or odd transaction</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Tag</th><th scope="col">Name</th><th scope="col">What it tells you</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">95</span></td><td>Terminal Verification Results</td><td>Five bytes of flags set by the terminal: authentication failures, expired application, PIN problems, floor limit exceeded</td></tr>
+        <tr><td><span class="tagchip">9B</span></td><td>Transaction Status Information</td><td>Which steps were performed: data authentication, cardholder verification, risk management</td></tr>
+        <tr><td><span class="tagchip">82</span></td><td>Application Interchange Profile</td><td>What the card supports: SDA, DDA, CDA, cardholder verification</td></tr>
+        <tr><td><span class="tagchip">9F34</span></td><td>CVM Results</td><td>How the cardholder was verified (PIN, signature, none) and whether it succeeded</td></tr>
+        <tr><td><span class="tagchip">9F27</span></td><td>Cryptogram Information Data</td><td>The card’s decision: ARQC to go online, TC to approve offline, AAC to decline</td></tr>
+        <tr><td><span class="tagchip">9F10</span></td><td>Issuer Application Data</td><td>Scheme-specific data for the issuer, including the card verification results</td></tr>
+        <tr><td><span class="tagchip">8E</span></td><td>CVM List</td><td>The card’s ordered rules for verifying the cardholder</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The same data travels to the issuer in field 55 of the authorisation message. The <a href="{{root}}iso8583-parser/">ISO 8583 parser</a> decodes a whole message and expands field 55 with this decoder.</p>
+</article>

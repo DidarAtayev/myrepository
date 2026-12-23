@@ -1,0 +1,59 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">MT940 statement</label>
+    <div class="actions">
+      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".sta,.mt940,.940,.txt,.fin,.swi,text/plain"></label>
+      <button type="button" class="btn" data-sample="mt940">Load sample</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the statement here, or drop a file onto this box.&#10;&#10;:20:STMT-20261216&#10;:25:GE29NB0000000101904917&#10;:28C:00245/001&#10;:60F:C261214EUR25000,00&#10;:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123&#10;:86:MUSTER GMBH INVOICE 2026-1187&#10;:62F:C261216EUR37500,00"></textarea>
+  <div class="options">
+    <label>Column separator
+      <select id="delimiter">
+        <option value=",">Comma (English Excel)</option>
+        <option value=";">Semicolon (European Excel)</option>
+        <option value="&#9;">Tab</option>
+      </select>
+    </label>
+    <label>Decimal mark
+      <select id="decimal">
+        <option value=".">Dot: 1234.56</option>
+        <option value=",">Comma: 1234,56</option>
+      </select>
+    </label>
+  </div>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>How to convert an MT940 file to Excel</h2>
+  <ol>
+    <li>Download the statement from your online banking as MT940 (the file often ends in <code>.sta</code>, <code>.mt940</code> or <code>.txt</code>).</li>
+    <li>Open the file with the button above, drop it onto the text box, or paste its content.</li>
+    <li>Pick the column separator and decimal mark that match your Excel, then press <strong>Download CSV</strong>.</li>
+  </ol>
+  <p>Debits are written as negative amounts and credits as positive ones, so a single column can be summed. Dates are written as <code>YYYY-MM-DD</code>, which every spreadsheet sorts correctly.</p>
+
+  <h2>What is in an MT940 statement</h2>
+  <p>MT940 is the SWIFT “Customer Statement Message”: an end-of-day account statement in a text format that banks have used for decades. It is a list of tagged fields:</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Tag</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">:20:</span></td><td>Transaction reference of the statement</td><td class="mono">STMT-20261216</td></tr>
+        <tr><td><span class="tagchip">:25:</span></td><td>Account identification</td><td class="mono">GE29NB0000000101904917</td></tr>
+        <tr><td><span class="tagchip">:28C:</span></td><td>Statement number and page</td><td class="mono">00245/001</td></tr>
+        <tr><td><span class="tagchip">:60F:</span></td><td>Opening balance: credit or debit mark, date, currency, amount</td><td class="mono">C261214EUR25000,00</td></tr>
+        <tr><td><span class="tagchip">:61:</span></td><td>Statement line: value date, entry date, debit or credit, amount, type, references</td><td class="mono">2612151215D35,00NCHGNONREF</td></tr>
+        <tr><td><span class="tagchip">:86:</span></td><td>Free-text information about the line above</td><td class="mono">MONTHLY ACCOUNT FEE</td></tr>
+        <tr><td><span class="tagchip">:62F:</span></td><td>Closing booked balance</td><td class="mono">C261216EUR35945,25</td></tr>
+        <tr><td><span class="tagchip">:64:</span></td><td>Closing available balance</td><td class="mono">C261216EUR35945,25</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The same converter reads MT942 interim reports and MT950 statements, which use the same statement lines. If your bank now sends XML instead, use the <a href="{{root}}camt053-to-csv/">camt.053 converter</a>.</p>
+
+  <h2>Columns in the result</h2>
+  <p>Account, statement number, value date, entry date, debit or credit, signed amount, currency, transaction type (for example <code>NTRF</code> for a transfer or <code>NCHG</code> for charges), your reference, the bank’s reference, and the description taken from the supplementary details and field 86.</p>
+</article>

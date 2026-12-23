@@ -1,0 +1,65 @@
+<div class="panel">
+  <div class="panel-head">
+    <label for="input">ISO 8583 message</label>
+    <div class="actions">
+      <button type="button" class="btn" data-sample="ascii">0200 in ASCII</button>
+      <button type="button" class="btn" data-sample="bcd">0210 in BCD</button>
+      <button type="button" class="btn" data-sample="emv">0100 with EMV data</button>
+      <button type="button" class="btn" id="clear">Clear</button>
+    </div>
+  </div>
+  <textarea id="input" rows="7" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste a hex dump (30 32 30 30 …) or the message text (0200723C4481…)."></textarea>
+  <div class="options">
+    <label>Encoding
+      <select id="preset"><option value="auto">Detect automatically</option></select>
+    </label>
+    <label>Input is
+      <select id="mode">
+        <option value="auto">Detect automatically</option>
+        <option value="hex">A hex dump of the bytes</option>
+        <option value="text">The message as text</option>
+      </select>
+    </label>
+    <label>Header bytes to skip
+      <input type="number" id="header" min="0" max="64" value="0" inputmode="numeric">
+    </label>
+  </div>
+</div>
+<div class="panel output" id="output" aria-live="polite"></div>
+
+<article class="prose">
+  <h2>How an ISO 8583 message is built</h2>
+  <p>Every card authorisation, reversal and network sign-on is an ISO 8583 message with three parts:</p>
+  <ol>
+    <li><strong>Message type indicator (MTI).</strong> Four digits: the version of the standard, the message class (1 authorisation, 2 financial, 4 reversal, 8 network management), the function (0 request, 1 response, 2 advice) and who originated it. <code>0200</code> is a financial request and <code>0210</code> its response.</li>
+    <li><strong>Bitmap.</strong> 64 bits, one per field: bit 3 set means field 3 is present. If bit 1 is set, a second bitmap follows and covers fields 65 to 128.</li>
+    <li><strong>Data elements.</strong> The fields themselves, in numerical order. Fixed-length fields are simply laid end to end; variable ones start with a two- or three-digit length (LLVAR, LLLVAR).</li>
+  </ol>
+
+  <h2>Why the encoding matters</h2>
+  <p>The standard says what each field means, not how it is written on the wire. The same message can be sent in several ways, and each network chooses its own:</p>
+  <ul>
+    <li><strong>ASCII.</strong> Every digit is one character; the bitmap is either 8 raw bytes or 16 hex characters.</li>
+    <li><strong>BCD (packed).</strong> Two digits per byte, so a 12-digit amount takes 6 bytes. Fields with an odd number of digits are padded with a zero.</li>
+    <li><strong>EBCDIC.</strong> Text in the mainframe character set, often combined with packed numerics.</li>
+  </ul>
+  <p>The parser tries each combination and keeps the one that reads the whole message cleanly. If your network’s layout is different, choose the encoding yourself and compare where the parse stops.</p>
+
+  <h2>Fields you will look at most</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th scope="col">Field</th><th scope="col">Name</th><th scope="col">Notes</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">002</span></td><td>Primary account number</td><td>The card number, LLVAR up to 19 digits</td></tr>
+        <tr><td><span class="tagchip">003</span></td><td>Processing code</td><td>Transaction type and account types: <code>00</code> purchase, <code>01</code> cash, <code>20</code> refund, <code>30</code> balance inquiry</td></tr>
+        <tr><td><span class="tagchip">004</span></td><td>Amount, transaction</td><td>12 digits in minor units, no decimal point</td></tr>
+        <tr><td><span class="tagchip">011</span></td><td>System trace audit number</td><td>Matches a response to its request</td></tr>
+        <tr><td><span class="tagchip">037</span></td><td>Retrieval reference number</td><td>Follows the transaction through its whole life</td></tr>
+        <tr><td><span class="tagchip">038</span></td><td>Authorisation identification response</td><td>The approval code</td></tr>
+        <tr><td><span class="tagchip">039</span></td><td>Response code</td><td><code>00</code> approved, <code>05</code> do not honour, <code>51</code> insufficient funds, <code>54</code> expired card, <code>55</code> incorrect PIN, <code>91</code> issuer unavailable</td></tr>
+        <tr><td><span class="tagchip">041</span>, <span class="tagchip">042</span></td><td>Terminal and merchant identification</td><td>Who accepted the card</td></tr>
+        <tr><td><span class="tagchip">055</span></td><td>ICC data</td><td>EMV tags from the chip, decoded here as in the <a href="{{root}}emv-tlv-decoder/">EMV TLV decoder</a></td></tr>
+      </tbody>
+    </table>
+  </div>
+</article>
