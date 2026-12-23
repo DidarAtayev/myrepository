@@ -1,5 +1,6 @@
 // SWIFT FIN (MT) message parser: block structure, headers, text-block fields,
 // plus statement extraction for MT940 / MT942 / MT950.
+import { balanceCheck } from './money.js';
 
 const MT_TITLES = {
   101: 'Request for Transfer',
@@ -566,21 +567,11 @@ export function parseStatements(input) {
   if (statements.length === 0) throw new Error('The text has SWIFT fields, but none of them belong to a statement (MT940, MT942 or MT950).');
 
   // Sanity check that auditors care about: opening + movements = closing.
+  // The result travels with the statement, so a page can show the figures next to it.
   for (const st of statements) {
     if (!st.opening || !st.closing) continue;
-    const cents = (s) => {
-      const [whole, frac = ''] = s.split('.');
-      return BigInt(whole + frac.padEnd(4, '0').slice(0, 4));
-    };
-    let sum = (st.opening.credit ? 1n : -1n) * cents(st.opening.amount);
-    for (const t of st.transactions) sum += (t.credit ? 1n : -1n) * cents(t.amount);
-    const closing = (st.closing.credit ? 1n : -1n) * cents(st.closing.amount);
-    st.balanced = sum === closing;
-    if (!st.balanced) {
-      warnings.push(
-        `Account ${st.account ?? '?'}, statement ${st.statementNumber ?? '?'}: opening balance plus entries does not equal the closing balance. A statement line may be missing or unreadable.`,
-      );
-    }
+    st.check = balanceCheck(st.opening, st.transactions, st.closing);
+    if (st.check) st.balanced = st.check.balanced;
   }
   return { statements, warnings };
 }

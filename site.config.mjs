@@ -56,7 +56,7 @@ export const tools = [
       ],
       [
         'What does the balance check do?',
-        'It adds every statement line to the opening balance (field 60F) and compares the result with the closing balance (field 62F). If they differ, a line is missing or could not be read, and the converter tells you so instead of producing a quietly incomplete file.',
+        'It adds every statement line to the opening balance (field 60F) and compares the result with the closing balance (field 62F). If they differ, a line is missing or could not be read. The converter then shows what the closing balance should be, what the statement says and the difference, instead of producing a quietly incomplete file.',
       ],
       [
         'Can I convert a file with several statements?',
@@ -78,6 +78,10 @@ export const tools = [
     reads: 'camt.052 · 053 · 054',
     gives: 'A spreadsheet from ISO 20022 XML',
     faqs: [
+      [
+        'Does the converter check the balances?',
+        'Yes, when the statement has one opening booked balance (OPBD) and one closing booked balance (CLBD) in the same currency. The booked entries are added to the opening balance and the result is compared with the closing balance; pending entries are left out. If the figures differ, the converter shows the difference. Intraday reports (camt.052) and notifications (camt.054) usually have no such pair of balances, and then nothing is checked.',
+      ],
       [
         'Which camt versions are supported?',
         'camt.052, camt.053 and camt.054 from version .001.02 on, including .001.08, which most banks send today. The converter reads elements by name, so it copes with the differences between versions, such as the party being wrapped in a Pty element in newer ones.',

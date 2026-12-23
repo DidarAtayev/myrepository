@@ -2,9 +2,9 @@
   <div class="panel-head">
     <label for="input">camt.053 XML</label>
     <div class="actions">
-      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".xml,.camt,.camt053,text/xml,application/xml"></label>
+      <label class="btn solid file-btn">Open file…<input type="file" id="file" accept=".xml,.camt,.camt053,text/xml,application/xml"></label>
       <button type="button" class="btn" data-sample="camt053">Load sample</button>
-      <button type="button" class="btn" id="clear">Clear</button>
+      <button type="button" class="btn quiet" id="clear">Clear</button>
     </div>
   </div>
   <textarea id="input" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the XML here, or drop a file onto this box.&#10;&#10;&lt;Document xmlns=&quot;urn:iso:std:iso:20022:tech:xsd:camt.053.001.08&quot;&gt;&#10;  &lt;BkToCstmrStmt&gt;&#10;    …&#10;  &lt;/BkToCstmrStmt&gt;&#10;&lt;/Document&gt;"></textarea>
@@ -40,7 +40,7 @@
   <p>The main building blocks are:</p>
   <ul>
     <li><code>Stmt</code> – one statement for one account, with its identifier and creation time.</li>
-    <li><code>Bal</code> – balances; <code>OPBD</code> is the opening booked balance and <code>CLBD</code> the closing booked balance.</li>
+    <li><code>Bal</code> – balances; <code>OPBD</code> is the opening booked balance and <code>CLBD</code> the closing booked balance. When a statement has both, the converter checks that the opening balance plus the booked entries equals the closing balance.</li>
     <li><code>Ntry</code> – one booked entry: amount, credit or debit indicator, booking date and value date.</li>
     <li><code>TxDtls</code> – the transaction behind an entry: references, parties, accounts and remittance information.</li>
   </ul>

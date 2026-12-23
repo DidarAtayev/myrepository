@@ -95,9 +95,22 @@ test('warns when a statement does not balance or a line is unreadable', () => {
   const broken = MT940.replace(':61:2612151215D35,00NCHGNONREF//CH26349000789', ':61:not a statement line');
   const { statements, warnings } = parseStatements(broken);
   assert.equal(statements[0].transactions.length, 3);
-  assert.equal(warnings.length, 2);
+  assert.equal(warnings.length, 1);
   assert.match(warnings[0], /could not read statement line/);
-  assert.match(warnings[1], /does not equal the closing balance/);
+  // The lost line was a debit of 35.00, so the entries that are left add up to 35.00 too much.
+  assert.equal(statements[0].balanced, false);
+  assert.deepEqual(statements[0].check, { balanced: false, expected: '35980.25', reported: '35945.25', difference: '35.00' });
+});
+
+test('reports a balanced statement with the figures it compared', () => {
+  const { statements } = parseStatements(MT940);
+  assert.deepEqual(statements[0].check, { balanced: true, expected: '35945.25', reported: '35945.25', difference: '0.00' });
+});
+
+test('does not check the balance when a statement has no closing balance', () => {
+  const { statements } = parseStatements(MT940.replace(/^:62F:.*\r?\n/m, ''));
+  assert.equal(statements[0].check, undefined);
+  assert.equal(statements[0].balanced, undefined);
 });
 
 test('rejects text that is not a statement', () => {

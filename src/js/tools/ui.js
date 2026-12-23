@@ -46,20 +46,37 @@ export function stats(items) {
   return h('dl', { class: 'stats' }, items.map(([label, value]) => h('div', { class: 'stat' }, h('dt', null, label), h('dd', null, value))));
 }
 
-/** Data table. columns: [{ key, label, class? }], rows: objects. */
-export function dataTable(columns, rows, { cellClass } = {}) {
+/**
+ * Data table. columns: [{ key, label, class?, role? }], rows: objects.
+ * Each cell carries its column label and role, which the stylesheet uses to stack a row on a phone.
+ */
+export function dataTable(columns, rows, { cellClass, tableClass } = {}) {
   return h(
     'div',
     { class: 'table-wrap', tabindex: '0', role: 'region', 'aria-label': 'Results table' },
     h(
       'table',
-      null,
+      { class: tableClass },
       h('thead', null, h('tr', null, columns.map((c) => h('th', { class: c.class, scope: 'col' }, c.label)))),
       h(
         'tbody',
         null,
         rows.map((row) =>
-          h('tr', null, columns.map((c) => h('td', { class: [c.class, cellClass?.(c, row)].filter(Boolean).join(' ') || null }, row[c.key] ?? ''))),
+          h(
+            'tr',
+            null,
+            columns.map((c) =>
+              h(
+                'td',
+                {
+                  class: [c.class, cellClass?.(c, row)].filter(Boolean).join(' ') || null,
+                  'data-label': c.label,
+                  'data-role': c.role,
+                },
+                row[c.key] ?? '',
+              ),
+            ),
+          ),
         ),
       ),
     ),
@@ -106,11 +123,20 @@ export function wireInput({ samples = {}, run, live = true }) {
       show(notice('error', `This input could not be processed (${e.message}).`));
     }
   };
+  // After a file or a sample is loaded the result is what matters, so it is brought into view.
+  // Typing and pasting never move the page.
+  const reveal = () => {
+    const output = $('#output');
+    if (!output || output.childElementCount === 0) return;
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    output.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
+  };
   const load = async (file) => {
     if (!file) return;
     input.value = await readFile(file);
     input.dataset.filename = file.name;
     trigger();
+    reveal();
   };
 
   for (const button of document.querySelectorAll('[data-sample]')) {
@@ -118,6 +144,7 @@ export function wireInput({ samples = {}, run, live = true }) {
       input.value = samples[button.dataset.sample] ?? '';
       delete input.dataset.filename;
       trigger();
+      reveal();
     });
   }
   $('#clear')?.addEventListener('click', () => {

@@ -1,6 +1,7 @@
 // ISO 20022 helpers: element names, message identification, account-statement
 // extraction (camt.052 / camt.053 / camt.054) and credit-transfer summaries.
 import { child, children, descendants, find, parseXml, textAt } from './xml.js';
+import { balanceCheck } from './money.js';
 
 const MESSAGE_TITLES = {
   'pacs.002': 'FI to FI Payment Status Report',
@@ -245,7 +246,10 @@ export function parseCamt(input) {
       owner: textAt(acct, 'Ownr', 'Nm'),
       balances: [],
       entries: [],
+      check: null,
     };
+    // One item per booked entry, whatever its details are split into, for the balance check.
+    const booked = [];
 
     for (const bal of children(c, 'Bal')) {
       const amt = amountOf(child(bal, 'Amt'));
@@ -273,6 +277,8 @@ export function parseCamt(input) {
         code: bankTransactionCode(ntry),
         entryInfo: textAt(ntry, 'AddtlNtryInf'),
       };
+      // Pending and information-only entries are not part of the booked balance.
+      if (!base.status || base.status === 'BOOK') booked.push(base);
       const txs = children(ntry, 'NtryDtls').flatMap((d) => children(d, 'TxDtls'));
 
       const detail = (tx) => {
@@ -309,10 +315,25 @@ export function parseCamt(input) {
         }
       }
     }
+    st.check = bookedBalanceCheck(st.balances, booked);
     return st;
   });
 
   return { message, statements, warnings };
+}
+
+/**
+ * Opening booked balance + booked entries = closing booked balance. Checked only when the statement
+ * has exactly one of each balance and everything is in one currency; otherwise null (not checked).
+ */
+function bookedBalanceCheck(balances, booked) {
+  const ofType = (type) => balances.filter((b) => b.type === type);
+  const opening = ofType('OPBD').length ? ofType('OPBD') : ofType('PRCD');
+  const closing = ofType('CLBD');
+  if (opening.length !== 1 || closing.length !== 1) return null;
+  const currency = closing[0].currency;
+  if (opening[0].currency !== currency || booked.some((e) => e.currency !== currency)) return null;
+  return balanceCheck(opening[0], booked, closing[0]);
 }
 
 /** Flat rows for CSV export: one row per entry (or per transaction inside a batch). */

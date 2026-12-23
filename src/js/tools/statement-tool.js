@@ -4,11 +4,33 @@ import { $, copyText, dataTable, download, h, notice, show, stats, wireInput } f
 
 const PREVIEW_ROWS = 500;
 
+/** The outcome of the balance check, set like the closing line of a statement. */
+function verdict(check, currency, mismatchHint) {
+  if (!check) return null;
+  if (check.balanced) {
+    return h('p', { class: 'verdict ok' }, h('strong', null, 'Balance check passed'), h('span', null, 'opening balance + entries = closing balance'));
+  }
+  const money = (v) => `${v} ${currency ?? ''}`.trim();
+  return h(
+    'div',
+    { class: 'verdict bad', role: 'alert' },
+    h('p', null, h('strong', null, 'Balance check failed'), h('span', null, `difference ${money(check.difference)}`)),
+    stats([
+      ['Opening + entries', money(check.expected)],
+      ['Statement says', money(check.reported)],
+      ['Difference', money(check.difference)],
+    ]),
+    h('p', { class: 'sub' }, mismatchHint),
+  );
+}
+
 /**
- * convert(text) must return { summaries: [[label, value], ...][], rows, warnings }.
- * columns: [{ key, label, numeric?, class? }]
+ * convert(text) must return { summaries, rows, warnings }, where each summary is
+ * { items: [[label, value], ...], check?: { balanced, expected, reported, difference }, currency? }.
+ * columns: [{ key, label, numeric?, class?, role?, fold? }]. A column marked `fold` is left out of
+ * the table on the page when it has the same value on every row; the CSV always has every column.
  */
-export function setupStatementTool({ samples, convert, columns, defaultName }) {
+export function setupStatementTool({ samples, convert, columns, defaultName, mismatchHint }) {
   const csvOf = (rows) =>
     toCsv(columns, rows, { delimiter: $('#delimiter').value, decimal: $('#decimal').value });
 
@@ -37,16 +59,30 @@ export function setupStatementTool({ samples, convert, columns, defaultName }) {
       );
       const copyButton = h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(csvOf(rows), e.currentTarget) }, 'Copy CSV');
 
+      const value = (row, c) => String(row[c.key] ?? '');
+      const folded = columns.filter((c) => c.fold && rows.length > 0 && rows.every((row) => value(row, c) === value(rows[0], c)));
+      const shown = columns.filter((c) => !folded.includes(c));
+      const same = folded.filter((c) => value(rows[0], c) !== '');
+
       show(
         warnings.map((w) => notice('warn', w)),
         rows.length === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
-        summaries.map((items) => stats(items)),
-        rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Entries'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
+        // The download comes first, so it is on screen as soon as the file has been read.
+        rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
+        summaries.map((s) => [stats(s.items), verdict(s.check, s.currency, mismatchHint)]),
+        rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Entries')) : null,
+        same.length
+          ? h(
+              'p',
+              { class: 'hint' },
+              `Same on every row, so left out of this table: ${same.map((c) => `${c.label.toLowerCase()} ${value(rows[0], c)}`).join(', ')}. The CSV file has every column.`,
+            )
+          : null,
         rows.length
           ? dataTable(
-              columns.map((c) => ({ ...c, class: c.numeric ? 'num' : c.class })),
+              shown.map((c) => ({ ...c, class: c.numeric ? 'num' : c.class })),
               rows.slice(0, PREVIEW_ROWS),
-              { cellClass: (c, row) => (c.numeric && String(row[c.key]).startsWith('-') ? 'neg' : null) },
+              { tableClass: 'entries', cellClass: (c, row) => (c.numeric && String(row[c.key]).startsWith('-') ? 'neg' : null) },
             )
           : null,
         rows.length > PREVIEW_ROWS

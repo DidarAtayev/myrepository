@@ -13,6 +13,9 @@ const esc = (s) =>
 // Inline <script type="application/ld+json"> content must not be able to close the tag.
 const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 
+// The site mark: a sheet with a heading rule and three lines, the same drawing as the icon.
+const MARK = '<svg class="mark" aria-hidden="true" width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32"/><path class="heavy" d="M6 9h20"/><path d="M6 13h20M6 18h13M6 23h17"/></svg>';
+
 function layout({ path, root, title, description, body, script, structured = [], type = 'website' }) {
   const canonical = site.url ? `${site.url}/${path}` : null;
   return `<!doctype html>
@@ -37,7 +40,7 @@ ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="${root || './'}">${esc(site.name)}</a>
+    <a class="brand" href="${root || './'}">${MARK}${esc(site.name)}</a>
     <nav aria-label="Main">
       <a href="${root || './'}#tools">All tools</a>
       <a href="${root}guides/">Guides</a>
@@ -147,7 +150,7 @@ ${toolTable(items, '', { head: i === 0 })}
   const body = `<section class="hero">
   <div class="hero-text">
     <h1>${esc(site.tagline)}</h1>
-    <p class="lead">Free tools for people who work with payments: bank statements to spreadsheets, SWIFT and ISO 20022 messages in plain words, card messages decoded field by field.</p>
+    <p class="lead">Free tools for people who work with payments<span class="more">: bank statements to spreadsheets, SWIFT and ISO 20022 messages in plain words, card messages decoded field by field</span>.</p>
   </div>
   <dl class="facts">
     <div><dt>Runs on</dt><dd>your device</dd></div>

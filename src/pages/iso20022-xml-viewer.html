@@ -2,10 +2,10 @@
   <div class="panel-head">
     <label for="input">ISO 20022 XML message</label>
     <div class="actions">
-      <label class="btn file-btn">Open file…<input type="file" id="file" accept=".xml,text/xml,application/xml"></label>
+      <label class="btn solid file-btn">Open file…<input type="file" id="file" accept=".xml,text/xml,application/xml"></label>
       <button type="button" class="btn" data-sample="pacs008">pacs.008 sample</button>
       <button type="button" class="btn" data-sample="camt053">camt.053 sample</button>
-      <button type="button" class="btn" id="clear">Clear</button>
+      <button type="button" class="btn quiet" id="clear">Clear</button>
     </div>
   </div>
   <textarea id="input" rows="12" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the XML here, or drop a file onto this box.&#10;&#10;&lt;Document xmlns=&quot;urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08&quot;&gt;&#10;  &lt;FIToFICstmrCdtTrf&gt;&#10;    …&#10;  &lt;/FIToFICstmrCdtTrf&gt;&#10;&lt;/Document&gt;"></textarea>

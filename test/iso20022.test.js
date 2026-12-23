@@ -93,3 +93,26 @@ test('CSV writer quotes, localises numbers and neutralises formulas', () => {
     'Text;Amount\r\nplain;-12,50\r\n\'=SUM(A1);3\r\n"say ""hi""; ok";1,5\r\n',
   );
 });
+
+test('checks that a camt.053 statement balances', () => {
+  const { statements } = parseCamt(CAMT053);
+  assert.deepEqual(statements[0].check, { balanced: true, expected: '35945.25', reported: '35945.25', difference: '0.00' });
+
+  const off = parseCamt(CAMT053.replace('<Amt Ccy="EUR">35945.25</Amt>', '<Amt Ccy="EUR">35946.25</Amt>'));
+  assert.deepEqual(off.statements[0].check, { balanced: false, expected: '35945.25', reported: '35946.25', difference: '1.00' });
+});
+
+test('leaves pending entries out of the camt.053 balance check', () => {
+  const pending = '<Ntry><Amt Ccy="EUR">999.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>PDNG</Cd></Sts><BookgDt><Dt>2026-12-16</Dt></BookgDt></Ntry>';
+  const { statements } = parseCamt(CAMT053.replace('</Stmt>', `${pending}</Stmt>`));
+  assert.equal(statements[0].check.balanced, true);
+});
+
+test('does not check a camt balance it cannot be sure of', () => {
+  // No opening balance at all.
+  const noOpening = CAMT053.replace(/<Bal>\s*<Tp><CdOrPrtry><Cd>OPBD[\s\S]*?<\/Bal>/, '');
+  assert.equal(parseCamt(noOpening).statements[0].check, null);
+  // An entry in another currency than the balances.
+  const foreign = '<Ntry><Amt Ccy="USD">10.00</Amt><CdtDbtInd>CRDT</CdtDbtInd><Sts><Cd>BOOK</Cd></Sts></Ntry>';
+  assert.equal(parseCamt(CAMT053.replace('</Stmt>', `${foreign}</Stmt>`)).statements[0].check, null);
+});
