@@ -38,12 +38,10 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 22
-      - id: pages
-        uses: actions/configure-pages@v6
+      - uses: actions/configure-pages@v6
+      # The site's address comes from site.config.mjs, not from the Pages settings:
+      # those report http:// until HTTPS is enforced for the domain.
       - run: npm run build
-        env:
-          # The address GitHub Pages serves the site at, including a custom domain if one is set.
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist

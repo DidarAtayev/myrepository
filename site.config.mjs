@@ -7,9 +7,9 @@ export const site = {
   tagline: 'Read, check and convert payment messages and bank files in your browser',
   description:
     'Free browser-based tools for payment messages and bank files: SWIFT MT parser, MT940 and camt.053 to CSV converters, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser. Nothing is uploaded.',
-  // Absolute site address without a trailing slash, e.g. https://example.com.
-  // Set it with the SITE_URL environment variable; canonical links and the sitemap need it.
-  url: (process.env.SITE_URL ?? '').replace(/\/+$/, ''),
+  // Absolute site address without a trailing slash; canonical links and the sitemap use it.
+  // SITE_URL overrides it, for a copy of the site served somewhere else.
+  url: (process.env.SITE_URL ?? 'https://payfiletools.com').replace(/\/+$/, ''),
   lang: 'en',
 };
 

@@ -1,5 +1,5 @@
 // Static site generator: turns site.config.mjs + src/ into dist/.
-// No dependencies; run with `node build.mjs` (set SITE_URL for canonical links and a sitemap).
+// No dependencies; run with `node build.mjs` (SITE_URL overrides the address in site.config.mjs).
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { groups, pages, site, tools } from './site.config.mjs';
 import { listIbanCountries } from './src/js/lib/iban.js';
@@ -260,7 +260,7 @@ if (site.url) {
   await write('robots.txt', `User-agent: *\nAllow: /\n\nSitemap: ${site.url}/sitemap.xml\n`);
 } else {
   await write('robots.txt', 'User-agent: *\nAllow: /\n');
-  console.log('Note: SITE_URL is not set, so canonical links and sitemap.xml were skipped.');
+  console.log('Note: the site has no address, so canonical links and sitemap.xml were skipped.');
 }
 
 console.log(`Built ${tools.length + pages.length + 2} pages into dist/`);
