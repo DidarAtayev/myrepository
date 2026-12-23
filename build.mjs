@@ -28,6 +28,8 @@ ${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n` : ''}<meta pro
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="website">
 ${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}assets/style.css">
 ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script>`).join('\n')}
 </head>
@@ -35,10 +37,7 @@ ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script
 <a class="skip" href="#main">Skip to content</a>
 <header class="site-header">
   <div class="wrap">
-    <a class="brand" href="${root || './'}">
-      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor"/><path d="M8 11h16M8 16h10M8 21h13"/></svg>
-      <span>${esc(site.name)}</span>
-    </a>
+    <a class="brand" href="${root || './'}">${esc(site.name)}</a>
     <nav aria-label="Main">
       <a href="${root || './'}#tools">All tools</a>
       <a href="${root}privacy/">Privacy</a>
@@ -77,35 +76,75 @@ function fill(fragment, root) {
     .replace(/\{\{([a-z-]+)\}\}/g, (whole, key) => (PLACEHOLDERS[key] ? PLACEHOLDERS[key]() : whole));
 }
 
-function toolCard(tool, root) {
-  return `<a class="card" href="${root}${tool.slug}/">
-  <h3>${esc(tool.name)}</h3>
-  <p>${esc(tool.blurb)}</p>
-</a>`;
+// The list of tools is set as a ledger: number, tool, what it reads, what it gives back.
+function toolTable(items, root, { head = false } = {}) {
+  const row = (t) =>
+    `<tr><td class="no">${String(tools.indexOf(t) + 1).padStart(2, '0')}</td><th scope="row" class="tool"><a href="${root}${t.slug}/">${esc(t.name)}</a></th><td class="reads">${esc(t.reads)}</td><td class="gives">${esc(t.gives)}</td></tr>`;
+  const thead = head
+    ? '<thead><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Tool</th><th scope="col" class="reads">Reads</th><th scope="col" class="gives">Gives you</th></tr></thead>\n'
+    : '';
+  return `<table class="index">
+${thead}<tbody>
+${items.map(row).join('\n')}
+</tbody>
+</table>`;
 }
+
+// A worked example for the home page. The figures match the MT940 sample of the converter.
+const SAMPLE = `<section class="sample">
+  <div class="sample-head">
+    <div>
+      <h2>A statement, converted</h2>
+      <p>Paste an MT940 file and get the entries as rows. Opening balance plus entries must equal the closing balance, and the tool checks that for you.</p>
+    </div>
+    <div class="actions">
+      <a class="btn primary big" href="mt940-to-csv/">Convert an MT940 statement</a>
+      <a class="btn big" href="camt053-to-csv/">Convert camt.053</a>
+    </div>
+  </div>
+  <p class="keyline"><span><span>ACCOUNT </span>GE29NB0000000101904917</span><span><span>STATEMENT </span>00245/001</span><span><span>OPENING </span>25 000.00 EUR</span></p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Example statement">
+    <table>
+      <thead><tr><th scope="col">Value date</th><th scope="col">Type</th><th scope="col">Reference</th><th scope="col">Description</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">2026-12-15</td><td class="mono">NTRF</td><td class="mono">INV-2026-1187</td><td>Muster GmbH, invoice 2026-1187</td><td class="num"></td><td class="num">12 500.00</td></tr>
+        <tr><td class="mono">2026-12-15</td><td class="mono">NTRF</td><td class="mono">SUP-88213</td><td>Acme Supplies Ltd, order 88213</td><td class="num neg">1 840.50</td><td class="num"></td></tr>
+        <tr><td class="mono">2026-12-15</td><td class="mono">NCHG</td><td class="mono">NONREF</td><td>Monthly account fee</td><td class="num neg">35.00</td><td class="num"></td></tr>
+        <tr><td class="mono">2026-12-16</td><td class="mono">NTRF</td><td class="mono">REFUND-4471</td><td>Northwind SARL, refund 4471</td><td class="num"></td><td class="num">320.75</td></tr>
+      </tbody>
+      <tfoot><tr><td></td><td></td><td></td><th scope="row">Turnover</th><td class="num neg">1 875.50</td><td class="num">12 820.75</td></tr></tfoot>
+    </table>
+  </div>
+  <p class="closing"><span class="check"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke-width="2"><path d="M2.5 8.5l3.5 3.5 7.5-8"/></svg>Balance check passed</span><span><span>CLOSING </span><b>35 945.25 EUR</b></span></p>
+</section>`;
 
 function homePage() {
   const sections = groups
-    .map((group) => {
+    .map((group, i) => {
       const items = tools.filter((t) => t.group === group.id);
       return `<section class="group">
-  <h2>${esc(group.title)}</h2>
-  <p class="group-intro">${esc(group.intro)}</p>
-  <div class="cards">
-${items.map((t) => toolCard(t, '')).join('\n')}
-  </div>
+  <h2 class="label${i === 0 ? '' : ' ruled'}">${esc(group.title)}</h2>
+${toolTable(items, '', { head: i === 0 })}
 </section>`;
     })
     .join('\n');
 
   const body = `<section class="hero">
-  <h1>${esc(site.tagline)}</h1>
-  <p class="lead">Free tools for people who work with payments: bank statements to spreadsheets, SWIFT and ISO 20022 messages in plain words, card messages decoded field by field.</p>
-  <p class="pledge"><span class="dot" aria-hidden="true"></span>Everything runs on your device. No upload, no account.</p>
+  <div class="hero-text">
+    <h1>${esc(site.tagline)}</h1>
+    <p class="lead">Free tools for people who work with payments: bank statements to spreadsheets, SWIFT and ISO 20022 messages in plain words, card messages decoded field by field.</p>
+  </div>
+  <dl class="facts">
+    <div><dt>Runs on</dt><dd>your device</dd></div>
+    <div><dt>Uploads</dt><dd>none</dd></div>
+    <div><dt>Account</dt><dd>not needed</dd></div>
+    <div><dt>Price</dt><dd>free</dd></div>
+  </dl>
 </section>
 <div id="tools">
 ${sections}
-</div>`;
+</div>
+${SAMPLE}`;
 
   return layout({
     path: '',
@@ -139,10 +178,8 @@ ${fill(fragment, '../')}
 ${tool.faqs.map(([q, a]) => `  <details>\n    <summary>${esc(q)}</summary>\n    <p>${esc(a)}</p>\n  </details>`).join('\n')}
 </section>
 <section class="related">
-  <h2>Related tools</h2>
-  <div class="cards">
-${others.map((t) => toolCard(t, '../')).join('\n')}
-  </div>
+  <h2 class="label ruled">Related tools</h2>
+${toolTable(others, '../')}
 </section>`;
 
   return layout({

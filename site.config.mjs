@@ -42,6 +42,9 @@ export const tools = [
     description:
       'Convert MT940, MT942 and MT950 bank statements to CSV for Excel. Works in the browser: the statement never leaves your computer. Checks that the statement balances.',
     blurb: 'MT940, MT942 and MT950 statements to a spreadsheet, with a balance check.',
+    // Columns of the list of tools on the home page.
+    reads: 'MT940 · MT942 · MT950',
+    gives: 'A spreadsheet, with a balance check',
     faqs: [
       [
         'Is my bank statement uploaded anywhere?',
@@ -71,6 +74,9 @@ export const tools = [
     description:
       'Convert camt.053, camt.052 and camt.054 XML bank statements to CSV for Excel. Counterparty, IBAN, references and remittance text in separate columns. Nothing is uploaded.',
     blurb: 'ISO 20022 XML statements (camt.052, camt.053, camt.054) to a spreadsheet.',
+    // Columns of the list of tools on the home page.
+    reads: 'camt.052 · 053 · 054',
+    gives: 'A spreadsheet from ISO 20022 XML',
     faqs: [
       [
         'Which camt versions are supported?',
@@ -100,6 +106,9 @@ export const tools = [
     description:
       'Free online SWIFT MT parser. Paste an MT103, MT202, MT940 or other FIN message and see headers, field names, dates, currencies and amounts decoded. Runs in your browser.',
     blurb: 'MT103, MT202, MT9xx: headers, field names, amounts and parties decoded.',
+    // Columns of the list of tools on the home page.
+    reads: 'MT103 · MT202 · MT9xx',
+    gives: 'Field names, amounts and parties',
     faqs: [
       [
         'Do I need the full message with headers?',
@@ -125,6 +134,9 @@ export const tools = [
     description:
       'Free online ISO 20022 viewer. Paste pacs.008, pacs.009, pain.001 or camt XML and see full element names, a readable tree and the key facts of each payment. Runs in your browser.',
     blurb: 'pacs.008, pain.001, camt: a readable tree with full element names.',
+    // Columns of the list of tools on the home page.
+    reads: 'pacs.008 · pain.001 · camt',
+    gives: 'A readable tree with full element names',
     faqs: [
       [
         'Which messages can I open?',
@@ -150,6 +162,9 @@ export const tools = [
     description:
       'Free IBAN validator for all countries in the IBAN registry. Checks country format, length and mod-97 check digits, for one IBAN or a list. Runs in your browser, nothing is sent.',
     blurb: 'Length, country structure and check digits, for one IBAN or a list.',
+    // Columns of the list of tools on the home page.
+    reads: 'one IBAN or a list',
+    gives: 'Length, structure and check digits',
     faqs: [
       [
         'Does a valid IBAN mean the account exists?',
@@ -175,6 +190,9 @@ export const tools = [
     description:
       'Free online EMV TLV decoder. Paste hex from field 55 or a card response and see tag names, nested templates and bit-by-bit decoding of TVR, TSI, AIP, CVM results and CID.',
     blurb: 'BER-TLV to named tags, with TVR, TSI, AIP and CVM results spelled out.',
+    // Columns of the list of tools on the home page.
+    reads: 'BER-TLV hex',
+    gives: 'Named tags; TVR, TSI, AIP and CVM spelled out',
     faqs: [
       [
         'What can I paste?',
@@ -200,6 +218,9 @@ export const tools = [
     description:
       'Free online ISO 8583 parser. Decodes MTI, bitmap and data elements from ASCII, BCD or EBCDIC messages, explains response codes and expands EMV tags in field 55. Runs in your browser.',
     blurb: 'MTI, bitmap and data elements from ASCII, BCD or EBCDIC messages.',
+    // Columns of the list of tools on the home page.
+    reads: 'ASCII · BCD · EBCDIC',
+    gives: 'MTI, bitmap and data elements',
     faqs: [
       [
         'My message does not parse. What should I check?',
