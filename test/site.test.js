@@ -232,6 +232,29 @@ test('a masked input box is taken off the page, not hidden by its colour', async
   }
 });
 
+test('a result that no longer belongs to the text in the box cannot be exported', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const ui = await readFile(new URL('../src/js/tools/ui.js', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/assets/style.css', import.meta.url), 'utf8');
+  const body = (name) => ui.slice(ui.indexOf(`const ${name} = (`), ui.indexOf('\n  };', ui.indexOf(`const ${name} = (`)));
+  // Every button of the old result is switched off, whatever the result panel looks like.
+  assert.match(body('outdate'), /output\.querySelectorAll\('button'\)\) button\.disabled = true;/);
+  assert.match(body('outdate'), /setAttribute\('aria-busy', 'true'\)/);
+  assert.match(body('trigger'), /removeAttribute\('aria-busy'\)/);
+  // An edit by hand outdates the result and forgets the opened file together with its name.
+  const onInput = ui.slice(ui.indexOf("input.addEventListener('input', () => {\n    own ="));
+  assert.match(onInput.slice(0, onInput.indexOf('});')), /forget\(\);\s+outdate\(\);/);
+  assert.match(body('forget'), /delete input\.dataset\.filename;/);
+  assert.equal(ui.split('input.dataset.filename').length - 1, 2, 'the name is set where a file is read and dropped in forget(), nowhere else');
+  // A disabled button looks disabled, and a file name of one long word wraps inside its notice.
+  assert.match(css, /\.btn\[disabled\][^{]*\{[^}]*opacity/);
+  assert.match(css, /\.reading, \.encoding-review \{ overflow-wrap: anywhere; \}/);
+  // A link to an example brings the result on screen; typing and pasting do not move the page.
+  const fromLink = body('fromLink');
+  assert.match(fromLink, /reveal\(true\)/);
+  assert.equal(/reveal\(/.test(onInput.slice(0, onInput.indexOf('});'))), false);
+});
+
 test('the top of the home page shows the figures of the sample that its link loads', async () => {
   const { parseStatements } = await import('../src/js/lib/swift-mt.js');
   const { MT940 } = await import('../src/js/samples.js');

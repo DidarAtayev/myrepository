@@ -404,13 +404,16 @@ export const updates = [
   {
     release: 5,
     date: '2026-12-24',
-    title: 'Masking that holds in a contrast theme, and an encoding warning next to the export',
+    title: 'Masking that holds in a contrast theme, and an export that always belongs to the text in the box',
     items: [
       'ISO 8583 parser and EMV TLV decoder: with “Mask card data” on, the box with the pasted text is now taken off the page. In Release 4 its text was only drawn in a transparent colour, which a system contrast theme showed in full and a screen reader could read out. A masked box takes a pasted message, a sample or a dropped file, and no typing.',
       'The same two tools say more plainly that masking is partial: private fields and proprietary data objects are shown as they are.',
       'MT940 and camt.053 converters: when the encoding of an opened file is not certain, a warning with a button to the list of encodings now stands next to the CSV buttons. On a phone the line under the input box was off screen by the time the result appeared.',
+      'MT940 and camt.053 converters: the CSV buttons are switched off from the moment the text in the box changes until the new result is shown. Before, a click in that quarter of a second saved the CSV of the statement that had been in the box before.',
+      'The same converters: a statement that was pasted or edited by hand is saved as statement.csv, no longer under the name of the file that was opened before it.',
+      'A long file name is wrapped inside its notice. On a phone it used to make the whole page wider than the screen.',
       'EMV TLV decoder: the page no longer says that every tag is named, and its example of an amount says that the value is in minor units of a currency given elsewhere.',
-      'A new mark for the site, and a shorter top of the home page with a link that opens the sample statement in the converter.',
+      'A new mark for the site, and a shorter top of the home page with a link that opens the sample statement in the converter. A link to an example now brings its result on screen, which matters on a phone.',
     ],
   },
   {

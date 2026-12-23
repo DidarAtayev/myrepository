@@ -145,13 +145,24 @@ export function wireInput({ samples = {}, run, live = true }) {
       // A bug in a parser must not leave the page silent.
       show(notice('error', `This input could not be processed (${e.message}).`));
     }
+    $('#output')?.removeAttribute('aria-busy');
+  };
+  // Between an edit and the recalculation that follows it, the result on the page still belongs to
+  // the text that was in the box before. Its buttons are switched off at once, so that nothing of
+  // the old result can be copied or saved while the box already holds another text. The next
+  // result is built anew, with its own buttons.
+  const outdate = () => {
+    const output = $('#output');
+    if (!output) return;
+    output.setAttribute('aria-busy', 'true');
+    for (const button of output.querySelectorAll('button')) button.disabled = true;
   };
   // After a file or a sample is loaded the result is what matters, so it is brought into view.
   // Typing and pasting never move the page.
-  const reveal = () => {
+  const reveal = (atOnce = false) => {
     const output = $('#output');
     if (!output || output.childElementCount === 0) return;
-    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const calm = atOnce || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     output.scrollIntoView({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' });
   };
   // An opened file is decoded here rather than by the browser, which would assume UTF-8. Its bytes
@@ -180,8 +191,11 @@ export function wireInput({ samples = {}, run, live = true }) {
     encodingLine.scrollIntoView({ block: 'center' });
     encoding.focus({ preventScroll: true });
   };
+  // The name of the opened file goes with it: a text that was typed, pasted or edited by hand is
+  // not that file any more, and its CSV must not be offered under the file's name.
   const forget = () => {
     opened = null;
+    delete input.dataset.filename;
     doubt = null;
     encodingLine.hidden = true;
   };
@@ -203,6 +217,7 @@ export function wireInput({ samples = {}, run, live = true }) {
   input.addEventListener('input', () => {
     own = input.value.trim() !== '';
     forget();
+    outdate();
   });
   for (const button of document.querySelectorAll('[data-sample]')) {
     button.addEventListener('click', () => {
@@ -210,7 +225,6 @@ export function wireInput({ samples = {}, run, live = true }) {
       own = false;
       forget();
       input.value = samples[button.dataset.sample] ?? '';
-      delete input.dataset.filename;
       trigger();
       reveal();
     });
@@ -219,7 +233,6 @@ export function wireInput({ samples = {}, run, live = true }) {
     own = false;
     forget();
     input.value = '';
-    delete input.dataset.filename;
     trigger();
     input.focus();
   });
@@ -257,8 +270,14 @@ export function wireInput({ samples = {}, run, live = true }) {
     input.value = text.slice(0, LINK_INPUT_LIMIT);
     own = false;
     forget();
-    delete input.dataset.filename;
     trigger();
+    // Whoever follows a link to an example came for its result, which on a phone is below the box.
+    // The page is moved once more when the fonts have arrived, unless the visitor has moved it since.
+    reveal(true);
+    const at = window.scrollY;
+    document.fonts?.ready.then(() => {
+      if (window.scrollY === at) reveal(true);
+    });
   };
   // Not before this function has returned: a tool's run() may use what it returns.
   queueMicrotask(fromLink);

@@ -191,6 +191,8 @@ textarea { display: block; width: 100%; min-height: 200px; resize: vertical; fon
 textarea.short { min-height: 96px; }
 textarea.dragover { border-color: var(--accent); background: var(--accent-soft); }
 /* The line under the box that says how an opened file was read, with the choice of another encoding. */
+/* The name of a file can be one long word, which would otherwise push the page wider than a phone. */
+.reading, .encoding-review { overflow-wrap: anywhere; }
 .reading label { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .reading select { padding: 4px 8px; font-size: 0.875rem; max-width: 100%; }
 .reading.unsure { border-left: 3px solid var(--warn); background: var(--warn-bg); color: var(--ink); padding: 8px 12px; }
@@ -366,6 +368,8 @@ details.tree-fold > summary::marker { color: var(--muted); }
 .guide > .bleed { max-width: none; }
 /* On a phone a wide table scrolls sideways instead of squeezing its columns. */
 .guide > .bleed > table { min-width: 720px; }
+/* A table that becomes one block per row on a phone has few columns and needs no such width. */
+.guide > .bleed > table.stack, .guide > .bleed > table.bits { min-width: 0; }
 .guide table code { white-space: nowrap; }
 .guide .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 32px; margin: 14px 0; }
 .guide .pair > div { min-width: 0; }
@@ -399,7 +403,6 @@ details.tree-fold > summary::marker { color: var(--muted); }
   .hero-try { max-width: none; }
 
   /* Reference tables in a guide: one block per row instead of a table that scrolls sideways. */
-  .guide > .bleed > table.stack, .guide > .bleed > table.bits { min-width: 0; }
   table.stack, .stack tbody, table.bits, .bits tbody { display: block; }
   .stack thead, .bits thead { display: none; }
   .stack tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--rule); }
