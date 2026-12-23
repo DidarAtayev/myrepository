@@ -1,8 +1,12 @@
 // Static site generator: turns site.config.mjs + src/ into dist/.
 // No dependencies; run with `node build.mjs` (SITE_URL overrides the address in site.config.mjs).
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { groups, guides, pages, site, tools } from './site.config.mjs';
+import { groups, guides as allGuides, pages, site, tools } from './site.config.mjs';
 import { listIbanCountries } from './src/js/lib/iban.js';
+
+// A guide marked `draft: true` is not part of the site: no page, no entry in a list, no line in
+// the sitemap. DRAFTS=1 builds it as well, for reading it before it is published.
+const guides = allGuides.filter((g) => !g.draft || process.env.DRAFTS === '1');
 
 const SRC = new URL('./src/', import.meta.url);
 const DIST = new URL('./dist/', import.meta.url);
@@ -259,7 +263,7 @@ async function guidePage(guide) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="${root}">All tools</a> <span aria-hidden="true">/</span> <a href="../">Guides</a> <span aria-hidden="true">/</span> <span>${esc(guide.title)}</span></nav>
 <h1>${esc(guide.title)}</h1>
 <p class="lead">${esc(guide.lead)}</p>
-<article class="prose guide">
+${guide.draft ? '<p class="notice warn">Draft. This page is not published.</p>\n' : ''}<article class="prose guide">
 ${fill(fragment, root)}
   <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. ${esc(guide.caveat ?? 'Banks differ in the details, so treat your own bank’s documentation as the last word.')}</p>
 </article>
@@ -272,7 +276,7 @@ ${toolTable(listedTools, root)}
 ${guideTable(others, root)}
 </section>`;
 
-  return layout({
+  const html = layout({
     path: `guides/${guide.slug}/`,
     root,
     title: `${guide.title} – ${site.name}`,
@@ -294,6 +298,7 @@ ${guideTable(others, root)}
       },
     ],
   });
+  return guide.draft ? html.replace('<meta name="description"', '<meta name="robots" content="noindex">\n<meta name="description"') : html;
 }
 
 function guidesIndex() {
@@ -355,7 +360,7 @@ if (site.url) {
     '',
     ...tools.map((t) => `${t.slug}/`),
     'guides/',
-    ...guides.map((g) => `guides/${g.slug}/`),
+    ...guides.filter((g) => !g.draft).map((g) => `guides/${g.slug}/`),
     ...pages.map((p) => `${p.slug}/`),
   ];
   await write(

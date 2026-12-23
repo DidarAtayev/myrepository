@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hexToBytes } from '../src/js/lib/hex.js';
 import { flattenTlv, parseTlv } from '../src/js/lib/tlv.js';
-import { describeTag } from '../src/js/lib/emv-tags.js';
+import { describeTag, tvrBits } from '../src/js/lib/emv-tags.js';
 import { TLV_AUTH, TLV_FCI } from '../src/js/samples.js';
 
 const byTag = (hex) => {
@@ -33,7 +33,7 @@ test('parses nested templates', () => {
 test('decodes TVR, AIP, CID and CVM results', () => {
   const tags = byTag(TLV_AUTH);
   assert.deepEqual(describeTag(tags['95']).bits.map((b) => b.label), [
-    'Online PIN entered',
+    'Online CVM captured',
     'Transaction exceeds floor limit',
   ]);
   assert.deepEqual(describeTag(tags['82']).bits.map((b) => b.label), [
@@ -76,4 +76,62 @@ test('returns what it decoded and an error when data is cut off', () => {
   assert.equal(nodes[0].tag, '9F27');
   assert.match(error.message, /declares 8 bytes but only 4 remain/);
   assert.equal(error.offset, 4);
+});
+
+test('reads the TVR as EMV 4.4 Book 3 defines it', () => {
+  const all = tvrBits(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff]), 'contact');
+  const at = (byte, bit) => all.find((b) => b.byte === byte && b.bit === bit).label;
+  assert.equal(all.length, 40);
+  // Table 46 names 37 bits; one is reserved for future use and two for the contactless specifications.
+  assert.deepEqual(all.filter((b) => b.label.startsWith('Reserved')).map((b) => `${b.byte}.${b.bit}`), ['2.3', '5.4', '5.1']);
+  assert.equal(at(2, 3), 'Reserved for future use');
+  assert.equal(at(5, 4), 'Reserved for the EMV Contactless Specifications');
+  assert.equal(at(1, 2), 'SDA selected');
+  assert.equal(at(1, 1), 'XDA selected');
+  assert.equal(at(2, 2), 'Biometric performed and successful');
+  assert.equal(at(3, 3), 'Online CVM captured');
+  assert.equal(at(4, 3), 'Biometric Try Limit exceeded');
+  assert.equal(at(4, 1), 'XDA signature verification failed');
+  assert.equal(at(5, 3), 'CA ECC key missing');
+  assert.equal(at(5, 2), 'ECC key recovery failed');
+  // Eleven of them are not in version 4.3 of Book 3.
+  assert.equal(all.filter((b) => b.since44).length, 11);
+  assert.equal(all.find((b) => b.byte === 3 && b.bit === 3).since44, undefined);
+});
+
+test('reads the low bits of TVR byte 5 as Contactless Kernel 2 does', () => {
+  const labels = (hex, profile) => tvrBits(hexToBytes(hex), profile).map((b) => `${b.byte}.${b.bit} ${b.label}`);
+  assert.deepEqual(labels('0000008002', 'kernel2'), ['4.8 Transaction exceeds floor limit', '5.2–1 Relay resistance protocol performed']);
+  assert.deepEqual(labels('0000008002', 'contact'), ['4.8 Transaction exceeds floor limit', '5.2 ECC key recovery failed']);
+  assert.deepEqual(labels('000000000D', 'kernel2'), [
+    '5.4 Relay resistance threshold exceeded',
+    '5.3 Relay resistance time limits exceeded',
+    '5.2–1 Relay resistance protocol not performed',
+  ]);
+  // Status 00, "not supported", sets no bit; the high half of the byte is read as in Book 3.
+  assert.deepEqual(labels('0000000040', 'kernel2'), ['5.7 Issuer authentication failed']);
+  assert.deepEqual(labels('0000000003', 'kernel2'), ['5.2–1 Relay resistance status: reserved value']);
+});
+
+test('names both readings of TVR byte 5 when the origin of the data is not known', () => {
+  const labels = (hex) => tvrBits(hexToBytes(hex)).map((b) => b.label);
+  assert.deepEqual(labels('0000000004'), ['CA ECC key missing (contact chip) or relay resistance time limits exceeded (contactless Kernel 2)']);
+  assert.deepEqual(labels('0000000002'), ['ECC key recovery failed (contact chip) or relay resistance protocol performed (contactless Kernel 2)']);
+  assert.deepEqual(labels('0000000001'), ['Relay resistance protocol not performed (contactless Kernel 2)']);
+  assert.deepEqual(labels('0000000008'), ['Relay resistance threshold exceeded (contactless Kernel 2)']);
+  // The decoder of a whole data object uses this reading, also for the action codes.
+  const { nodes } = parseTlv(hexToBytes('95050000008004'));
+  assert.match(describeTag(nodes[0]).bits[1].label, /^CA ECC key missing \(contact chip\) or /);
+});
+
+test('names the data objects of EMV 4.4: XDA and biometric verification', () => {
+  const describe = (hex) => describeTag(parseTlv(hexToBytes(hex)).nodes[0]);
+  assert.deepEqual(describe('82028000').bits.map((b) => b.label), ['XDA supported']);
+  assert.deepEqual(describe('9F3303000704').bits.map((b) => b.label), [
+    'Online biometric',
+    'Offline biometric',
+    'Enciphered PIN for offline verification (ECC ODE)',
+    'XDA',
+  ]);
+  assert.match(describe('9F3403080002').lines[0], /Finger biometric verified offline \(by ICC\) \(fail if unsuccessful\)/);
 });

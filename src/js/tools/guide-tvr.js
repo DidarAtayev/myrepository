@@ -1,10 +1,13 @@
 // The small decoder inside the guide to EMV tag 95. It reads a TVR with the same table as the EMV TLV decoder.
-import { tvrBits } from '../lib/emv-tags.js';
+import { relayResistanceStatus, tvrBits } from '../lib/emv-tags.js';
 import { hexToBytes } from '../lib/hex.js';
 import { $, debounce, h, notice } from './ui.js';
 
 const input = $('#tvr');
+const profile = $('#tvr-profile');
 const output = $('#tvr-out');
+
+const chip = (text) => h('span', { class: 'tagchip' }, text);
 
 function render() {
   const text = input.value.trim();
@@ -18,10 +21,16 @@ function render() {
   if (bytes.length !== 5) {
     return output.replaceChildren(notice('warn', `A TVR is five bytes, which is ten hex digits. This value has ${bytes.length} byte${bytes.length === 1 ? '' : 's'}.`));
   }
-  const set = tvrBits(bytes);
+  const kernel2 = profile.value === 'kernel2';
+  const set = tvrBits(bytes, kernel2 ? 'kernel2' : 'contact');
+  const count = [...bytes].reduce((sum, b) => sum + b.toString(2).replace(/0/g, '').length, 0);
   const hex = [...bytes].map((b) => b.toString(16).padStart(2, '0').toUpperCase());
   const rows = hex.map((value, i) => {
-    const mine = set.filter((b) => b.byte === i + 1);
+    const lines = set
+      .filter((b) => b.byte === i + 1)
+      .map((b) => h('div', null, chip(typeof b.bit === 'number' ? `bit ${b.bit}` : `bits ${b.bit}`), ' ', b.label, b.since44 ? [' ', h('span', { class: 'ver', title: 'In Book 3 since version 4.4' }, '4.4')] : null));
+    // The status of Kernel 2 says something at 00 as well, where no bit is set.
+    if (kernel2 && i === 4 && (bytes[4] & 0x03) === 0) lines.push(h('div', { class: 'sub' }, `bits 2–1 are 00: ${relayResistanceStatus(bytes[4]).toLowerCase()}`));
     const binary = bytes[i].toString(2).padStart(8, '0').replace(/(....)(....)/, '$1 $2');
     return h(
       'tr',
@@ -29,7 +38,7 @@ function render() {
       h('td', { class: 'nowrap' }, `Byte ${i + 1}`),
       h('td', { class: 'mono nowrap' }, value),
       h('td', { class: 'mono nowrap' }, binary),
-      h('td', null, mine.length ? mine.map((b) => h('div', null, h('span', { class: 'tagchip' }, `bit ${b.bit}`), ' ', b.label)) : h('span', { class: 'sub' }, 'nothing set')),
+      h('td', null, lines.length ? lines : h('span', { class: 'sub' }, 'nothing set')),
     );
   });
   output.replaceChildren(
@@ -39,7 +48,7 @@ function render() {
       h(
         'table',
         null,
-        h('thead', null, h('tr', null, ['Byte', 'Hex', 'Binary', set.length ? `Set: ${set.length} of 40 bits` : 'No bit is set'].map((label) => h('th', { scope: 'col' }, label)))),
+        h('thead', null, h('tr', null, ['Byte', 'Hex', 'Binary', count ? `Set: ${count} of 40 bits` : 'No bit is set'].map((label) => h('th', { scope: 'col' }, label)))),
         h('tbody', null, rows),
       ),
     ),
@@ -54,4 +63,5 @@ for (const button of document.querySelectorAll('[data-tvr]')) {
   });
 }
 input.addEventListener('input', debounce(render, 150));
+profile.addEventListener('change', render);
 render();

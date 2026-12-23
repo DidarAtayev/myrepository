@@ -207,6 +207,10 @@ export const tools = [
         'The data is decoded in your browser and is not sent anywhere. Even so, use test cards whenever you can: live card numbers belong only in systems that are in scope for PCI DSS.',
       ],
       [
+        'Which version of EMV do the bit names follow?',
+        'Version 4.4 of October 2022: Book 3 for the TVR, the TSI, the Application Interchange Profile and the CVM codes, Book 4 for the Terminal Capabilities. This includes the bits for XDA and for biometric verification that older decoders show as reserved. The last four bits of TVR byte 5 mean one thing on a contact chip and another in contactless Kernel 2, so for those bits the decoder gives both readings.',
+      ],
+      [
         'A tag is shown as unknown. Why?',
         'The dictionary covers the tags defined by EMV and the common contactless ones. Payment schemes and issuers define their own private tags (often starting with DF or 9F5x–9F7x) whose meaning depends on the scheme, so they are shown as raw hex.',
       ],
@@ -303,10 +307,11 @@ export const guides = [
   },
   {
     slug: 'emv-tag-95-tvr',
+    draft: true,
     title: 'EMV tag 95 (TVR) explained, bit by bit',
     lead: 'The Terminal Verification Results are five bytes in which a payment terminal notes what failed, was skipped or was unusual in a chip transaction. Decode your own value, then read what every bit means and how it leads to approve, decline or go online.',
     description:
-      'What EMV tag 95, the Terminal Verification Results, means: all 40 bits with the rule that sets each one, common values such as 0000008000 and 8000048000, how the TVR is compared with the action codes, and a decoder for your own value.',
+      'What EMV tag 95, the Terminal Verification Results, means: every bit of EMV 4.4 with the rule that sets it, byte 5 in contactless Kernel 2, common values such as 0000008000 and 8000048000, how the TVR is compared with the action codes, and a decoder for your own value.',
     about: 'EMV · tag 95',
     answers: 'What every TVR bit means, and why a transaction went online or was declined',
     tools: ['emv-tlv-decoder', 'iso8583-parser'],

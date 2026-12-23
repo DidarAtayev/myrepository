@@ -10,7 +10,19 @@ import { guides, site, tools } from '../site.config.mjs';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 
-execFileSync(process.execPath, ['build.mjs'], { cwd: ROOT, env: { ...process.env, SITE_URL: 'https://example.test' } });
+const build = (drafts) =>
+  execFileSync(process.execPath, ['build.mjs'], { cwd: ROOT, env: { ...process.env, SITE_URL: 'https://example.test', DRAFTS: drafts } });
+
+// The site as it is published, to see what it leaves out. Then the site with its drafts, which
+// the tests below read, so that a draft is checked like any other page.
+build('');
+const published = {
+  sitemap: readFileSync(join(DIST, 'sitemap.xml'), 'utf8'),
+  home: readFileSync(join(DIST, 'index.html'), 'utf8'),
+  guides: readFileSync(join(DIST, 'guides', 'index.html'), 'utf8'),
+  has: Object.fromEntries(guides.map((g) => [g.slug, existsSync(join(DIST, 'guides', g.slug, 'index.html'))])),
+};
+build('1');
 
 function htmlFiles(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -21,6 +33,21 @@ function htmlFiles(dir) {
 }
 
 const pages = htmlFiles(DIST).map((path) => ({ path, name: relative(DIST, path), html: readFileSync(path, 'utf8') }));
+
+test('a draft guide is built only on request, and is never in the sitemap', () => {
+  for (const guide of guides) {
+    const address = `guides/${guide.slug}/`;
+    const withDrafts = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
+    if (guide.draft) {
+      assert.equal(published.has[guide.slug], false, `${guide.slug}: no page in the published site`);
+      for (const text of [published.sitemap, published.home, published.guides, withDrafts]) assert.equal(text.includes(address), false, `${guide.slug}: not linked`);
+      assert.match(readFileSync(join(DIST, 'guides', guide.slug, 'index.html'), 'utf8'), /<meta name="robots" content="noindex">/);
+    } else {
+      assert.equal(published.has[guide.slug], true, `${guide.slug}: published`);
+      assert.equal(published.sitemap.includes(address), true, `${guide.slug}: in the sitemap`);
+    }
+  }
+});
 
 test('every page has a title, a description and exactly one main heading', () => {
   for (const page of pages) {
@@ -58,9 +85,10 @@ test('every internal link and file reference leads to a file that exists', () =>
 test('the sitemap lists every page once, at the canonical address', () => {
   const sitemap = readFileSync(join(DIST, 'sitemap.xml'), 'utf8');
   const listed = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-  const expected = pages
-    .filter((p) => p.name !== '404.html')
-    .map((p) => `https://example.test/${p.name.replace(/index\.html$/, '')}`);
+  // Pages that search engines are told to leave alone, the error page and drafts, are not listed.
+  const indexed = pages.filter((p) => !p.html.includes('<meta name="robots" content="noindex">'));
+  assert.equal(pages.length - indexed.length, 1 + guides.filter((g) => g.draft).length);
+  const expected = indexed.map((p) => `https://example.test/${p.name.replace(/index\.html$/, '')}`);
   assert.deepEqual([...listed].sort(), [...expected].sort());
   for (const page of pages.filter((p) => p.name !== '404.html')) {
     const url = `https://example.test/${page.name.replace(/index\.html$/, '')}`;
@@ -87,13 +115,27 @@ test('the default address of the site is its own domain', () => {
 });
 
 test('the guide to EMV tag 95 names every TVR bit as the decoder does', async () => {
-  const { tvrBits } = await import('../src/js/lib/emv-tags.js');
+  const { TVR_PROFILES, relayResistanceStatus, tvrBits } = await import('../src/js/lib/emv-tags.js');
   const { readFile } = await import('node:fs/promises');
   const guide = await readFile(new URL('../src/guides/emv-tag-95-tvr.html', import.meta.url), 'utf8');
-  const named = tvrBits(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff])).filter((b) => !b.label.startsWith('Reserved'));
-  assert.equal(named.length, 27);
-  for (const { byte, bit, label } of named) {
-    const hex = (1 << (bit - 1)).toString(16).padStart(2, '0').toUpperCase();
-    assert.equal(guide.includes(`<td>${bit}</td><td>${hex}</td><td>${label}</td>`), true, `byte ${byte} bit ${bit}: ${label}`);
+  const hexOf = (bit) => (1 << (bit - 1)).toString(16).padStart(2, '0').toUpperCase();
+  const all = new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff]);
+
+  // Contact chip: one row for each of the 40 bits, with the decoder's name for it.
+  const contact = tvrBits(all, 'contact');
+  assert.equal(contact.filter((b) => !b.label.startsWith('Reserved')).length, 37);
+  for (const { byte, bit, label, since44 } of contact) {
+    const row = new RegExp(`<td>${bit}</td><td>${hexOf(bit)}</td><td>${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}</td><td>(<span class="ver">4\\.4</span> )?`, 'g');
+    const found = [...guide.matchAll(row)];
+    assert.equal(found.length >= 1, true, `byte ${byte} bit ${bit}: ${label}`);
+    // The mark for a bit that is new in version 4.4 is on exactly those rows.
+    if (!label.startsWith('Reserved')) assert.equal(found.length === 1 && Boolean(found[0][1]) === Boolean(since44), true, `byte ${byte} bit ${bit}: 4.4 mark`);
   }
+
+  // Contactless Kernel 2: the two flags and the four values of the status.
+  const kernel2 = tvrBits(new Uint8Array([0, 0, 0, 0, 0x0c]), 'kernel2').map((b) => b.label);
+  for (const label of [...kernel2, ...[0, 1, 2].map(relayResistanceStatus)]) assert.equal(guide.includes(`<td>${label}</td>`), true, label);
+
+  // The switch in the article offers the readings the decoder knows, under the same names.
+  for (const [value, name] of Object.entries(TVR_PROFILES)) assert.equal(guide.includes(`<option value="${value}">${name}</option>`), true, name);
 });

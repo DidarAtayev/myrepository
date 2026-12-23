@@ -144,24 +144,34 @@ const TAGS = {
 };
 
 // Bit tables: one array per byte, labels listed from bit 8 down to bit 1; null = reserved.
+// Bits that EMV 4.4 Book 3 leaves to the contactless specifications.
+const FOR_CONTACTLESS = 'Reserved for the EMV Contactless Specifications';
+
+// Bit tables, one row per byte, from bit 8 down to bit 1. null is a bit reserved for future use.
+// EMV 4.4: Book 3 Annex C (AIP, AUC, TVR, TSI) and Book 4 Annex A2 (Terminal Capabilities).
 const BITS = {
+  // Book 3, Annex C5, Table 46. The action codes (9F0D, 9F0E, 9F0F and the terminal's) have the same layout.
   TVR: [
     ['Offline data authentication was not performed', 'SDA failed', 'ICC data missing',
-      'Card appears on terminal exception file', 'DDA failed', 'CDA failed', 'SDA selected', null],
+      'Card appears on terminal exception file', 'DDA failed', 'CDA failed', 'SDA selected',
+      'XDA selected'],
     ['ICC and terminal have different application versions', 'Expired application',
       'Application not yet effective', 'Requested service not allowed for card product', 'New card',
-      null, null, null],
+      null, 'Biometric performed and successful', 'Biometric template format not supported'],
     ['Cardholder verification was not successful', 'Unrecognised CVM', 'PIN Try Limit exceeded',
       'PIN entry required and PIN pad not present or not working',
-      'PIN entry required, PIN pad present, but PIN was not entered', 'Online PIN entered',
-      null, null],
+      'PIN entry required, PIN pad present, but PIN was not entered', 'Online CVM captured',
+      'Biometric required but Biometric capture device not working',
+      'Biometric required, Biometric capture device present, but Biometric Subtype entry was bypassed'],
     ['Transaction exceeds floor limit', 'Lower consecutive offline limit exceeded',
       'Upper consecutive offline limit exceeded',
       'Transaction selected randomly for online processing',
-      'Merchant forced transaction online', null, null, null],
+      'Merchant forced transaction online', 'Biometric Try Limit exceeded',
+      'A selected Biometric Type not supported', 'XDA signature verification failed'],
     ['Default TDOL used', 'Issuer authentication failed',
       'Script processing failed before final GENERATE AC',
-      'Script processing failed after final GENERATE AC', null, null, null, null],
+      'Script processing failed after final GENERATE AC', FOR_CONTACTLESS, 'CA ECC key missing',
+      'ECC key recovery failed', FOR_CONTACTLESS],
   ],
   TSI: [
     ['Offline data authentication was performed', 'Cardholder verification was performed',
@@ -170,7 +180,7 @@ const BITS = {
     [null, null, null, null, null, null, null, null],
   ],
   AIP: [
-    [null, 'SDA supported', 'DDA supported', 'Cardholder verification is supported',
+    ['XDA supported', 'SDA supported', 'DDA supported', 'Cardholder verification is supported',
       'Terminal risk management is to be performed', 'Issuer authentication is supported',
       'On-device cardholder verification is supported (contactless)', 'CDA supported'],
     ['EMV mode is supported (contactless)', null, null, null, null, null, null, null],
@@ -185,9 +195,9 @@ const BITS = {
   TERMCAP: [
     ['Manual key entry', 'Magnetic stripe', 'IC with contacts', null, null, null, null, null],
     ['Plaintext PIN for ICC verification', 'Enciphered PIN for online verification',
-      'Signature (paper)', 'Enciphered PIN for offline verification', 'No CVM required', null,
-      null, null],
-    ['SDA', 'DDA', 'Card capture', null, 'CDA', null, null, null],
+      'Signature', 'Enciphered PIN for offline verification (RSA ODE)', 'No CVM required',
+      'Online biometric', 'Offline biometric', 'Enciphered PIN for offline verification (ECC ODE)'],
+    ['SDA', 'DDA', 'Card capture', null, 'CDA', 'XDA', null, null],
   ],
 };
 
@@ -198,7 +208,17 @@ const CVM_METHODS = {
   0x03: 'Plaintext PIN verification by ICC and signature',
   0x04: 'Enciphered PIN verification performed by ICC',
   0x05: 'Enciphered PIN verification by ICC and signature',
-  0x1e: 'Signature (paper)',
+  0x06: 'Facial biometric verified offline (by ICC)',
+  0x07: 'Facial biometric verified online',
+  0x08: 'Finger biometric verified offline (by ICC)',
+  0x09: 'Finger biometric verified online',
+  0x0a: 'Palm biometric verified offline (by ICC)',
+  0x0b: 'Palm biometric verified online',
+  0x0c: 'Iris biometric verified offline (by ICC)',
+  0x0d: 'Iris biometric verified online',
+  0x0e: 'Voice biometric verified offline (by ICC)',
+  0x0f: 'Voice biometric verified online',
+  0x1e: 'Signature',
   0x1f: 'No CVM required',
   0x3f: 'No CVM performed',
 };
@@ -303,9 +323,74 @@ function decodeDol(bytes) {
   return parts;
 }
 
-/** The bits set in a TVR (tag 95) or in an action code, which has the same layout: [{ byte, bit, label }]. */
-export function tvrBits(bytes) {
-  return decodeBits(bytes, BITS.TVR);
+// TVR bits that Book 3 has only since version 4.4, as "byte.bit". They came with Specification
+// Bulletins 113 (SDA selected), 185 (biometric verification) and 243 (XDA).
+const TVR_SINCE_44 = new Set(['1.2', '1.1', '2.2', '2.1', '3.2', '3.1', '4.3', '4.2', '4.1', '5.3', '5.2']);
+
+// Contactless Kernel 2 (EMV Contactless Book C-2) gives the low four bits of byte 5 to its relay
+// resistance protocol: two flags, and a two-bit status.
+const KERNEL2_THRESHOLD = 'Relay resistance threshold exceeded';
+const KERNEL2_TIME_LIMITS = 'Relay resistance time limits exceeded';
+const KERNEL2_STATUS = [
+  'Relay resistance protocol not supported',
+  'Relay resistance protocol not performed',
+  'Relay resistance protocol performed',
+  'Relay resistance status: reserved value',
+];
+
+/** The ways to read a TVR that tvrBits() knows. */
+export const TVR_PROFILES = {
+  contact: 'Contact chip (EMV 4.4, Book 3)',
+  kernel2: 'Contactless, Kernel 2 (Mastercard)',
+};
+
+/** What the two-bit status in byte 5 of a Kernel 2 TVR says. Unlike a flag it has a meaning at 00 too. */
+export function relayResistanceStatus(byte5) {
+  return KERNEL2_STATUS[byte5 & 0x03];
+}
+
+/** The low four bits of TVR byte 5, which the contact and the Kernel 2 specifications read differently. */
+function tvrLowBits(value, profile) {
+  const b4 = value & 0x08;
+  const b3 = value & 0x04;
+  const status = value & 0x03;
+  const out = [];
+  if (profile === 'kernel2') {
+    if (b4) out.push({ bit: 4, label: KERNEL2_THRESHOLD });
+    if (b3) out.push({ bit: 3, label: KERNEL2_TIME_LIMITS });
+    if (status) out.push({ bit: '2–1', label: KERNEL2_STATUS[status] });
+    return out;
+  }
+  // Both readings, for a TVR whose origin is not known.
+  const lower = (text) => text[0].toLowerCase() + text.slice(1);
+  if (b4) out.push({ bit: 4, label: `${KERNEL2_THRESHOLD} (contactless Kernel 2)` });
+  if (b3) out.push({ bit: 3, label: `CA ECC key missing (contact chip) or ${lower(KERNEL2_TIME_LIMITS)} (contactless Kernel 2)` });
+  if (status === 2) out.push({ bit: 2, label: `ECC key recovery failed (contact chip) or ${lower(KERNEL2_STATUS[2])} (contactless Kernel 2)` });
+  if (status === 1) out.push({ bit: 1, label: `${KERNEL2_STATUS[1]} (contactless Kernel 2)` });
+  if (status === 3) out.push({ bit: 2, label: 'ECC key recovery failed (contact chip)' }, { bit: 1, label: FOR_CONTACTLESS });
+  return out;
+}
+
+/**
+ * The bits set in a TVR (tag 95) or in an action code, which has the same layout.
+ * profile 'contact' reads every bit as EMV 4.4 Book 3 does. 'kernel2' reads the low four bits of
+ * byte 5 as Contactless Kernel 2 does. 'any', the default, gives both readings of those four bits,
+ * for data whose origin is not known.
+ * Returns [{ byte, bit, label, since44? }]. bit is a number, or '2–1' for the two-bit status of Kernel 2.
+ */
+export function tvrBits(bytes, profile = 'any') {
+  const out = [];
+  for (let i = 0; i < bytes.length; i++) {
+    for (let bit = 8; bit >= 1; bit--) {
+      if (!(bytes[i] & (1 << (bit - 1)))) continue;
+      if (i === 4 && bit <= 4 && profile !== 'contact') continue;
+      const entry = { byte: i + 1, bit, label: BITS.TVR[i]?.[8 - bit] ?? 'Reserved for future use' };
+      if (TVR_SINCE_44.has(`${i + 1}.${bit}`)) entry.since44 = true;
+      out.push(entry);
+    }
+    if (i === 4 && profile !== 'contact') out.push(...tvrLowBits(bytes[i], profile).map((entry) => ({ byte: 5, ...entry })));
+  }
+  return out;
 }
 
 export function tagName(tag) {
@@ -337,7 +422,7 @@ export function describeTag(node) {
   if (!format) return out;
 
   if (format.startsWith('bits:')) {
-    out.bits = decodeBits(v, BITS[format.slice(5)]);
+    out.bits = format === 'bits:TVR' ? tvrBits(v) : decodeBits(v, BITS[format.slice(5)]);
     if (out.bits.length === 0) out.text = 'No bits set';
     return out;
   }

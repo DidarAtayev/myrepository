@@ -210,6 +210,12 @@ input[type='number'] { width: 5.5em; }
 .try { margin: 28px 0 32px; padding: 16px 0 18px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
 .try .panel-head { margin-bottom: 10px; }
 .try input[type='text'] { display: block; width: 100%; max-width: 22rem; font-family: var(--mono); font-size: 1.125rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 12px; }
+.try .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; }
+.try .fields input[type='text'] { flex: 0 1 22rem; min-width: 0; }
+.try .fields label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: 100%; font-size: 0.875rem; color: var(--text2); }
+.try .fields select { padding: 9px 8px; font-size: 0.875rem; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+/* Marks a bit that the specification has only since the version named. */
+.ver { display: inline-block; font-family: var(--mono); font-size: 0.6875rem; line-height: 1.5; padding: 0 4px; border: 1px solid currentColor; color: var(--text2); white-space: nowrap; vertical-align: 0.08em; }
 .try .out { margin-top: 14px; }
 .try .out:empty { display: none; }
 .try .out td > div + div { margin-top: 6px; }
