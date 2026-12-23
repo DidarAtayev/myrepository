@@ -11,6 +11,10 @@ export const site = {
   // SITE_URL overrides it, for a copy of the site served somewhere else.
   url: (process.env.SITE_URL ?? 'https://payfiletools.com').replace(/\/+$/, ''),
   lang: 'en',
+  // Where visitors write to. The mailbox has to exist before a page with this address is published.
+  contact: 'hello@payfiletools.com',
+  // The year the site opened, for the copyright line.
+  since: 2026,
 };
 
 export const groups = [
@@ -321,12 +325,64 @@ export const guides = [
   },
 ];
 
+// Pages about the site itself, in the order of the footer. Each has its text in src/pages/<slug>.html.
 export const pages = [
   {
+    slug: 'about',
+    name: 'About',
+    title: 'About – what the site is and who runs it',
+    h1: 'About this site',
+    description:
+      'What Pay File Tools is, who it is for, how the tools work without uploading anything, what they are built on, what they do not do, and who runs the site.',
+    updated: '2026-12-23',
+  },
+  {
+    slug: 'updates',
+    name: 'What’s new',
+    title: 'What’s new',
+    h1: 'What’s new',
+    description: 'What has been added to Pay File Tools or changed on it, newest first: new tools, new guides and corrections.',
+  },
+  {
+    slug: 'contact',
+    name: 'Contact',
+    title: 'Contact – report a problem or suggest a tool',
+    h1: 'Contact',
+    description:
+      'How to reach Pay File Tools by email, what to include when a tool reads a message wrongly, and why you should not send real statements or card data.',
+    updated: '2026-12-23',
+  },
+  {
     slug: 'privacy',
+    name: 'Privacy',
     title: 'Privacy – your data stays in your browser',
     h1: 'Privacy',
     description:
       'These tools process payment messages and bank statements in your browser. Nothing you paste or open is uploaded, stored or logged.',
+    updated: '2026-12-23',
+  },
+  {
+    slug: 'terms',
+    name: 'Terms',
+    title: 'Terms of use',
+    h1: 'Terms of use',
+    description:
+      'The terms for using Pay File Tools: the tools are free and come without a warranty, results have to be checked before you rely on them, and the names of standards belong to their owners.',
+    updated: '2026-12-23',
+  },
+];
+
+// What changed on the site, newest first. The footer shows the date of the first entry, so add
+// an entry whenever something a visitor would notice is published.
+export const updates = [
+  {
+    date: '2026-12-23',
+    title: 'The site opens',
+    items: [
+      'Seven tools: MT940 and camt.053 to CSV converters, SWIFT MT parser, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser.',
+      'Five guides to bank statement and payment message formats.',
+      'The EMV TLV decoder names the bits of the TVR, the Application Interchange Profile, the Terminal Capabilities and the CVM codes as EMV 4.4 does, including XDA and biometric verification.',
+      'Pages about the site itself: what it is and who runs it, how to reach us, and the terms of use.',
+    ],
   },
 ];

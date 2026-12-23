@@ -1,7 +1,7 @@
 // Static site generator: turns site.config.mjs + src/ into dist/.
 // No dependencies; run with `node build.mjs` (SITE_URL overrides the address in site.config.mjs).
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { groups, guides as allGuides, pages, site, tools } from './site.config.mjs';
+import { groups, guides as allGuides, pages, site, tools, updates } from './site.config.mjs';
 import { listIbanCountries } from './src/js/lib/iban.js';
 
 // A guide marked `draft: true` is not part of the site: no page, no entry in a list, no line in
@@ -16,6 +16,13 @@ const esc = (s) =>
 
 // Inline <script type="application/ld+json"> content must not be able to close the tag.
 const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
+
+const longDate = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+// The copyright line runs from the year the site opened to the year of its latest update.
+const LAST_YEAR = Number(updates[0].date.slice(0, 4));
+const COPYRIGHT_YEARS = LAST_YEAR > site.since ? `${site.since}–${LAST_YEAR}` : String(site.since);
 
 // The site mark: a sheet with a heading rule and three lines, the same drawing as the icon.
 const MARK = '<svg class="mark" aria-hidden="true" width="22" height="22" viewBox="0 0 32 32"><rect width="32" height="32"/><path class="heavy" d="M6 9h20"/><path d="M6 13h20M6 18h13M6 23h17"/></svg>';
@@ -34,7 +41,13 @@ function layout({ path, root, title, description, body, script, structured = [],
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n` : ''}<meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:type" content="${type}">
-${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<meta property="og:site_name" content="${esc(site.name)}">
+${site.url ? `<meta property="og:image" content="${esc(site.url)}/assets/og.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta property="og:image:alt" content="${esc(`${site.name}: ${site.tagline}`)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101317" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="${root}favicon.ico" sizes="32x32">
+<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="${root}assets/apple-touch-icon.png">
+<link rel="manifest" href="${root}site.webmanifest">
 <link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${root}assets/style.css">
@@ -48,6 +61,7 @@ ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script
     <nav aria-label="Main">
       <a href="${root || './'}#tools">All tools</a>
       <a href="${root}guides/">Guides</a>
+      <a href="${root}about/">About</a>
       <a href="${root}privacy/">Privacy</a>
     </nav>
   </div>
@@ -57,8 +71,29 @@ ${body}
 </main>
 <footer class="site-footer">
   <div class="wrap">
-    <p><strong>Your data stays with you.</strong> Every tool on this site runs in your browser. Nothing you paste or open is uploaded. <a href="${root}privacy/">How this works</a></p>
+    <p class="promise"><strong>Your data stays with you.</strong> Every tool on this site runs in your browser. Nothing you paste or open is uploaded. <a href="${root}privacy/">How this works</a></p>
+    <nav class="footer-nav" aria-label="Site map">
+      <div>
+        <h2 class="label">Tools</h2>
+        <ul>
+${tools.map((t) => `          <li><a href="${root}${t.slug}/">${esc(t.name)}</a></li>`).join('\n')}
+        </ul>
+      </div>
+      <div>
+        <h2 class="label">Guides</h2>
+        <ul>
+${guides.filter((g) => !g.draft).map((g) => `          <li><a href="${root}guides/${g.slug}/">${esc(g.short ?? g.title)}</a></li>`).join('\n')}
+        </ul>
+      </div>
+      <div>
+        <h2 class="label">This site</h2>
+        <ul>
+${pages.map((p) => `          <li><a href="${root}${p.slug}/">${esc(p.name)}</a></li>`).join('\n')}
+        </ul>
+      </div>
+    </nav>
     <p class="small">The tools explain and convert messages; they do not certify them. Check results against the official specifications before relying on them. This site is independent and is not affiliated with SWIFT, ISO, EMVCo or any card scheme; their names are used only to describe the formats.</p>
+    <p class="small colophon"><span>© ${COPYRIGHT_YEARS} ${esc(site.name)}</span><span>Last update <time datetime="${updates[0].date}">${longDate(updates[0].date)}</time> · <a href="${root}updates/">What’s new</a></span></p>
   </div>
 </footer>
 ${script ? `<script type="module" src="${root}js/tools/${script}"></script>\n` : ''}</body>
@@ -68,6 +103,14 @@ ${script ? `<script type="module" src="${root}js/tools/${script}"></script>\n` :
 
 // Content generated at build time so that it is in the HTML for search engines.
 const PLACEHOLDERS = {
+  contact: () => esc(site.contact),
+  updates: () =>
+    updates
+      .map(
+        (u) =>
+          `  <section>\n    <h2><time datetime="${u.date}">${longDate(u.date)}</time></h2>\n    <p><strong>${esc(u.title)}</strong></p>\n    <ul>\n${u.items.map((item) => `      <li>${esc(item)}</li>`).join('\n')}\n    </ul>\n  </section>`,
+      )
+      .join('\n'),
   'iban-formats': () =>
     listIbanCountries()
       .sort((a, b) => a.name.localeCompare(b.name))
@@ -88,9 +131,7 @@ function fill(fragment, root) {
 function toolTable(items, root, { head = false } = {}) {
   const row = (t) =>
     `<tr><td class="no">${String(tools.indexOf(t) + 1).padStart(2, '0')}</td><th scope="row" class="tool"><a href="${root}${t.slug}/">${esc(t.name)}</a></th><td class="reads">${esc(t.reads)}</td><td class="gives">${esc(t.gives)}</td></tr>`;
-  const thead = head
-    ? '<thead><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Tool</th><th scope="col" class="reads">Reads</th><th scope="col" class="gives">Gives you</th></tr></thead>\n'
-    : '';
+  const thead = `<thead${head ? '' : ' class="unseen"'}><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Tool</th><th scope="col" class="reads">Reads</th><th scope="col" class="gives">Gives you</th></tr></thead>\n`;
   return `<table class="index">
 ${thead}<tbody>
 ${items.map(row).join('\n')}
@@ -102,9 +143,7 @@ ${items.map(row).join('\n')}
 function guideTable(items, root, { head = false } = {}) {
   const row = (g) =>
     `<tr><td class="no">${String(guides.indexOf(g) + 1).padStart(2, '0')}</td><th scope="row" class="tool"><a href="${root}guides/${g.slug}/">${esc(g.title)}</a></th><td class="reads">${esc(g.about)}</td><td class="gives">${esc(g.answers)}</td></tr>`;
-  const thead = head
-    ? '<thead><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Guide</th><th scope="col" class="reads">About</th><th scope="col" class="gives">Answers</th></tr></thead>\n'
-    : '';
+  const thead = `<thead${head ? '' : ' class="unseen"'}><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Guide</th><th scope="col" class="reads">About</th><th scope="col" class="gives">Answers</th></tr></thead>\n`;
   return `<table class="index">
 ${thead}<tbody>
 ${items.map(row).join('\n')}
@@ -187,6 +226,13 @@ ${guideTable(guides, '', { head: true })}
         description: site.description,
         ...(site.url ? { url: `${site.url}/` } : {}),
       },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Organization',
+        name: site.name,
+        email: site.contact,
+        ...(site.url ? { url: `${site.url}/`, logo: `${site.url}/assets/icon-512.png` } : {}),
+      },
     ],
   });
 }
@@ -244,9 +290,6 @@ ${toolTable(others, '../')}
     ],
   });
 }
-
-const longDate = (iso) =>
-  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 async function guidePage(guide) {
   const root = '../../';
@@ -324,7 +367,9 @@ async function plainPage(page) {
     root: '../',
     title: `${page.title} – ${site.name}`,
     description: page.description,
-    body: `<h1>${esc(page.h1)}</h1>\n${fill(fragment, '../')}`,
+    body: `<nav class="crumbs" aria-label="Breadcrumb"><a href="../">All tools</a> <span aria-hidden="true">/</span> <span>${esc(page.name)}</span></nav>
+<h1>${esc(page.h1)}</h1>
+${fill(fragment, '../')}${page.updated ? `\n<p class="sub updated">Last updated <time datetime="${page.updated}">${longDate(page.updated)}</time>.</p>` : ''}`,
   });
 }
 
@@ -338,6 +383,25 @@ await rm(DIST, { recursive: true, force: true });
 await mkdir(DIST, { recursive: true });
 await cp(new URL('assets/', SRC), new URL('assets/', DIST), { recursive: true });
 await cp(new URL('js/', SRC), new URL('js/', DIST), { recursive: true });
+// Browsers and crawlers that ignore the icon links ask for this address.
+await cp(new URL('assets/favicon.ico', SRC), new URL('favicon.ico', DIST));
+await write(
+  'site.webmanifest',
+  `${JSON.stringify(
+    {
+      name: site.name,
+      short_name: site.name,
+      description: site.tagline,
+      start_url: './',
+      display: 'browser',
+      background_color: '#ffffff',
+      theme_color: '#111418',
+      icons: [192, 512].map((size) => ({ src: `assets/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
+    },
+    null,
+    2,
+  )}\n`,
+);
 
 await write('index.html', homePage());
 for (const tool of tools) await write(`${tool.slug}/index.html`, await toolPage(tool));

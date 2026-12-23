@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { guides, site, tools } from '../site.config.mjs';
+import { guides, pages as sitePages, site, tools, updates } from '../site.config.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
@@ -138,4 +138,65 @@ test('the guide to EMV tag 95 names every TVR bit as the decoder does', async ()
 
   // The switch in the article offers the readings the decoder knows, under the same names.
   for (const [value, name] of Object.entries(TVR_PROFILES)) assert.equal(guide.includes(`<option value="${value}">${name}</option>`), true, name);
+});
+
+test('every page shows a picture when its link is shared, and has the icons', () => {
+  for (const page of pages) {
+    assert.equal(page.html.includes('<meta property="og:image" content="https://example.test/assets/og.png">'), true, `${page.name}: picture`);
+    assert.equal(page.html.includes('<meta name="twitter:card" content="summary_large_image">'), true, `${page.name}: large picture`);
+    for (const rel of ['icon', 'apple-touch-icon', 'manifest']) assert.match(page.html, new RegExp(`<link rel="${rel}" href="[^"]+"`), `${page.name}: ${rel}`);
+  }
+  // A PNG file begins with its width and height, which have to be the ones the pages announce.
+  const size = (name) => {
+    const data = readFileSync(join(DIST, 'assets', name));
+    assert.equal(data.subarray(1, 4).toString('latin1'), 'PNG', name);
+    return [data.readUInt32BE(16), data.readUInt32BE(20)];
+  };
+  assert.deepEqual(size('og.png'), [1200, 630]);
+  assert.deepEqual(size('apple-touch-icon.png'), [180, 180]);
+  const manifest = JSON.parse(readFileSync(join(DIST, 'site.webmanifest'), 'utf8'));
+  assert.equal(manifest.name, site.name);
+  for (const icon of manifest.icons) assert.deepEqual(size(icon.src.replace('assets/', '')), icon.sizes.split('x').map(Number), icon.src);
+  assert.equal(existsSync(join(DIST, 'favicon.ico')), true);
+});
+
+test('the footer of every page lists the tools, the published guides and the pages about the site', () => {
+  for (const page of pages) {
+    const footer = page.html.slice(page.html.indexOf('<footer'));
+    const root = page.html.match(/<a class="brand" href="([^"]*)"/)[1].replace(/^\.\/$/, '');
+    for (const tool of tools) assert.equal(footer.includes(`href="${root}${tool.slug}/"`), true, `${page.name}: ${tool.slug}`);
+    for (const guide of guides) assert.equal(footer.includes(`href="${root}guides/${guide.slug}/"`), !guide.draft, `${page.name}: ${guide.slug}`);
+    for (const about of sitePages) assert.equal(footer.includes(`href="${root}${about.slug}/">${about.name}</a>`), true, `${page.name}: ${about.slug}`);
+    assert.match(footer, new RegExp(`© ${site.since}(–\\d{4})? ${site.name}`), `${page.name}: copyright line`);
+  }
+});
+
+test('the list of updates is newest first, and the footer shows the date of the latest one', () => {
+  const dates = updates.map((u) => u.date);
+  for (const date of dates) assert.match(date, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+  assert.equal(new Set(dates).size, dates.length);
+  const page = pages.find((p) => p.name === join('updates', 'index.html'));
+  for (const update of updates) {
+    assert.equal(page.html.includes(`<h2><time datetime="${update.date}">`), true, update.date);
+    for (const item of update.items) assert.equal(page.html.includes(`<li>${item}</li>`), true, item);
+  }
+  for (const other of pages) assert.equal(other.html.includes(`Last update <time datetime="${dates[0]}">`), true, `${other.name}: date of the latest update`);
+});
+
+test('the contact address is the one in the configuration, and is given on the contact page only', () => {
+  assert.match(site.contact, new RegExp(`^[a-z]+@${new URL('https://payfiletools.com').host.replace('.', '\\.')}$`));
+  for (const page of pages) {
+    const links = [...page.html.matchAll(/href="mailto:([^"]+)"/g)].map((m) => m[1]);
+    if (page.name === join('contact', 'index.html')) assert.deepEqual(links, [site.contact]);
+    else assert.deepEqual(links, [], page.name);
+  }
+});
+
+test('every list of tools or guides names its columns, also where the names are not shown', () => {
+  for (const page of pages) {
+    for (const [table] of page.html.matchAll(/<table class="index">[\s\S]*?<\/table>/g)) {
+      assert.match(table, /<thead( class="unseen")?><tr>(<th scope="col"[^>]*>[^<]+<\/th>){4}<\/tr><\/thead>/, page.name);
+    }
+  }
 });
