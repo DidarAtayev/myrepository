@@ -7,10 +7,13 @@ const PREVIEW_ROWS = 500;
 /** The outcome of the balance check, set like the closing line of a statement. */
 function verdict(check, currency, mismatchHint) {
   if (!check) return null;
-  if (check.balanced) {
-    return h('p', { class: 'verdict ok' }, h('strong', null, 'Balance check passed'), h('span', null, 'opening balance + entries = closing balance'));
-  }
   const money = (v) => `${v} ${currency ?? ''}`.trim();
+  if (check.balanced) {
+    // The sum itself, so the reader can see what was compared: opening, then the entries, then closing.
+    const down = check.movement.startsWith('-');
+    const sum = `${check.opening} ${down ? '−' : '+'} ${check.movement.replace('-', '')} = ${money(check.reported)}`;
+    return h('p', { class: 'verdict ok' }, h('strong', null, 'Balance check passed'), h('span', { title: 'Opening balance, plus or minus the entries, equals the closing balance' }, sum));
+  }
   return h(
     'div',
     { class: 'verdict bad', role: 'alert' },

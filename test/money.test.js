@@ -24,14 +24,14 @@ test('writes amounts with at least two decimals', () => {
 test('adds without floating-point error', () => {
   // 0.1 + 0.2 is not 0.3 in floating point; it must be here.
   const check = balanceCheck({ credit: true, amount: '0.10' }, [{ credit: true, amount: '0.20' }], { credit: true, amount: '0.30' });
-  assert.deepEqual(check, { balanced: true, expected: '0.30', reported: '0.30', difference: '0.00' });
+  assert.deepEqual(check, { balanced: true, opening: '0.10', movement: '0.20', expected: '0.30', reported: '0.30', difference: '0.00' });
 });
 
 test('gives the gap when the closing balance is off, whichever way', () => {
   const opening = { credit: true, amount: '100.00' };
   const moves = [{ credit: false, amount: '150.00' }, { credit: true, amount: '20.00' }];
-  assert.deepEqual(balanceCheck(opening, moves, { credit: false, amount: '29.00' }), { balanced: false, expected: '-30.00', reported: '-29.00', difference: '1.00' });
-  assert.deepEqual(balanceCheck(opening, moves, { credit: false, amount: '31.00' }), { balanced: false, expected: '-30.00', reported: '-31.00', difference: '1.00' });
+  assert.deepEqual(balanceCheck(opening, moves, { credit: false, amount: '29.00' }), { balanced: false, opening: '100.00', movement: '-130.00', expected: '-30.00', reported: '-29.00', difference: '1.00' });
+  assert.deepEqual(balanceCheck(opening, moves, { credit: false, amount: '31.00' }), { balanced: false, opening: '100.00', movement: '-130.00', expected: '-30.00', reported: '-31.00', difference: '1.00' });
 });
 
 test('does not guess when an amount cannot be read', () => {

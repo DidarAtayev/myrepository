@@ -110,17 +110,21 @@ code { background: var(--field); padding: 1px 5px; }
 
 .group { margin-bottom: 36px; }
 .group .label { padding-bottom: 6px; }
-table.index { table-layout: fixed; font-size: 1rem; }
-.index th, .index td { padding: 13px 16px 13px 0; }
-.index .no { width: 7%; font-family: var(--mono); font-size: 0.875rem; color: var(--muted); }
-.index .tool { width: 33%; }
+/* Laid out as a grid rather than as table rows, so that a whole row can be the target of its link. */
+table.index { font-size: 1rem; }
+table.index, .index thead, .index tbody { display: block; }
+.index tr { display: grid; grid-template-columns: 7fr 33fr 27fr 33fr; align-items: baseline; position: relative; border-bottom: 1px solid var(--rule); }
+.index thead tr { border-bottom-color: var(--ink); }
+.index tbody tr:last-child { border-bottom: 0; }
+.index th, .index td { display: block; min-width: 0; padding: 13px 16px 13px 0; border-bottom: 0; }
+.index thead th { position: static; padding-top: 8px; padding-bottom: 8px; }
+.index .no { font-family: var(--mono); font-size: 0.875rem; color: var(--muted); }
 .index tbody .tool { font-size: 1.0625rem; font-weight: 600; }
-.index .reads { width: 27%; }
 .index tbody .reads { font-family: var(--mono); font-size: 0.875rem; }
-.index .gives { width: 33%; }
 .index tbody .gives { color: var(--text2); }
-/* The row answers the pointer as one line of a ledger; the link keeps a fine underline. */
-.index tbody tr:hover > * { background: var(--field); }
+/* The row answers the pointer as one line of a ledger, and a click anywhere on it follows its link. */
+.index tbody tr:hover { background: var(--field); }
+.index .tool a::after { content: ''; position: absolute; inset: 0; }
 .index a { text-decoration-thickness: 1px; text-underline-offset: 3px; text-decoration-color: color-mix(in srgb, currentColor 35%, transparent); }
 .index tr:hover a, .index a:focus-visible { text-decoration-color: currentColor; }
 
@@ -197,6 +201,21 @@ input[type='number'] { width: 5.5em; }
 .stat { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .stat dt { color: var(--muted); text-transform: uppercase; white-space: nowrap; }
 .stat dd { margin: 0; overflow-wrap: anywhere; }
+
+/* A small decoder inside an article: one field, and its answer right below. */
+.try { margin: 28px 0 32px; padding: 16px 0 18px; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.try .panel-head { margin-bottom: 10px; }
+.try input[type='text'] { display: block; width: 100%; max-width: 22rem; font-family: var(--mono); font-size: 1.125rem; letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 12px; }
+.try .out { margin-top: 14px; }
+.try .out:empty { display: none; }
+.try .out td > div + div { margin-top: 6px; }
+.try .notice { margin: 0; max-width: 44rem; }
+/* Tables that take a bit apart: the bit and its hex weight stay narrow, the words get the room. */
+.bits td:first-child, .bits th:first-child { white-space: nowrap; width: 4.5rem; }
+.bits td:nth-child(2), .bits th:nth-child(2) { white-space: nowrap; width: 4rem; }
+.bits td:nth-child(2) { font-family: var(--mono); font-size: 0.875rem; }
+.bits td:nth-child(3) { font-weight: 500; min-width: 15rem; }
+.bits tr.rfu td { color: var(--muted); font-weight: 400; }
 
 /* The outcome of a balance check, set like the closing line of a statement. */
 .verdict { margin: 0 0 8px; padding: 2px 0 12px; border-bottom: 1px solid var(--rule); font-family: var(--mono); font-size: 0.875rem; }
@@ -301,17 +320,12 @@ details.tree-fold > summary::marker { color: var(--muted); }
   td.fname { min-width: 10rem; }
   .hero { padding: 40px 0 36px; }
   /* The list of tools reads as stacked entries on a phone instead of a wide table. */
-  table.index, .index tbody, .index tr, .index th, .index td { display: block; width: auto; }
   .index thead { display: none; }
-  .index tr { position: relative; padding: 12px 0 12px 44px; border-bottom: 1px solid var(--rule); }
-  .index tbody tr:last-child { border-bottom: 0; }
-  .index th, .index td { padding: 0; border-bottom: 0; }
-  .index .no { position: absolute; left: 0; top: 15px; width: auto; }
-  .index .tool, .index .reads, .index .gives { width: auto; }
+  .index tr { display: block; padding: 12px 0 12px 44px; }
+  .index th, .index td { padding: 0; }
+  .index .no { position: absolute; left: 0; top: 15px; }
   .index tbody .reads { margin: 3px 0; }
   .group:first-child .label { border-bottom: 1px solid var(--ink); }
-  /* The whole entry is the target for a finger, not only its title. */
-  .index .tool a::after { content: ''; position: absolute; inset: 0; }
 
   /* Home: the list of tools should be on the first screen. */
   .hero { gap: 18px; padding: 26px 0 28px; }
@@ -321,6 +335,22 @@ details.tree-fold > summary::marker { color: var(--muted); }
   .facts { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; font-size: 0.8125rem; }
   .facts div { flex-wrap: wrap; gap: 0 10px; padding: 7px 0; }
   .facts div:nth-last-child(2) { border-bottom: 0; }
+
+  /* Reference tables in a guide: one block per row instead of a table that scrolls sideways. */
+  .guide > .bleed > table.stack, .guide > .bleed > table.bits { min-width: 0; }
+  table.stack, .stack tbody, table.bits, .bits tbody { display: block; }
+  .stack thead, .bits thead { display: none; }
+  .stack tr { display: block; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+  .stack tbody tr:last-child, .bits tbody tr:last-child { border-bottom: 0; }
+  .stack td { display: block; padding: 0; border: 0; white-space: normal; }
+  .stack td + td { margin-top: 6px; }
+  .stack td:first-child { font-weight: 600; }
+  .stack td[data-label]::before { content: attr(data-label); display: block; font-family: var(--sans); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+  /* A bit: its number, its hex weight and its name on one line, the rule below. */
+  .bits tr { display: grid; grid-template-columns: 4.2rem 3.8rem 1fr; gap: 4px 0; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+  .bits td, .bits td:first-child, .bits td:nth-child(2), .bits td:nth-child(3) { display: block; width: auto; min-width: 0; padding: 0; border: 0; white-space: normal; }
+  .bits td:first-child::before { content: 'bit '; font-size: 0.75rem; color: var(--muted); }
+  .bits td:nth-child(4) { grid-column: 1 / -1; color: var(--text2); }
 
   /* Statement entries: one block per entry, with the date and the amount on its first line. */
   table.entries, .entries tbody { display: block; }

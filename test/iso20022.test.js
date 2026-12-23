@@ -96,10 +96,10 @@ test('CSV writer quotes, localises numbers and neutralises formulas', () => {
 
 test('checks that a camt.053 statement balances', () => {
   const { statements } = parseCamt(CAMT053);
-  assert.deepEqual(statements[0].check, { balanced: true, expected: '35945.25', reported: '35945.25', difference: '0.00' });
+  assert.deepEqual(statements[0].check, { balanced: true, opening: '25000.00', movement: '10945.25', expected: '35945.25', reported: '35945.25', difference: '0.00' });
 
   const off = parseCamt(CAMT053.replace('<Amt Ccy="EUR">35945.25</Amt>', '<Amt Ccy="EUR">35946.25</Amt>'));
-  assert.deepEqual(off.statements[0].check, { balanced: false, expected: '35945.25', reported: '35946.25', difference: '1.00' });
+  assert.deepEqual(off.statements[0].check, { balanced: false, opening: '25000.00', movement: '10945.25', expected: '35945.25', reported: '35946.25', difference: '1.00' });
 });
 
 test('leaves pending entries out of the camt.053 balance check', () => {

@@ -261,7 +261,7 @@ async function guidePage(guide) {
 <p class="lead">${esc(guide.lead)}</p>
 <article class="prose guide">
 ${fill(fragment, root)}
-  <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. Banks differ in the details, so treat your own bank’s documentation as the last word.</p>
+  <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. ${esc(guide.caveat ?? 'Banks differ in the details, so treat your own bank’s documentation as the last word.')}</p>
 </article>
 <section class="related">
   <h2 class="label ruled">Tools for this</h2>
@@ -278,6 +278,7 @@ ${guideTable(others, root)}
     title: `${guide.title} – ${site.name}`,
     description: guide.description,
     body,
+    script: guide.script ? `${guide.script}.js` : undefined,
     type: 'article',
     structured: [
       {

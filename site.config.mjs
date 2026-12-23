@@ -301,6 +301,19 @@ export const guides = [
     tools: ['swift-mt-parser', 'iso20022-xml-viewer'],
     published: '2026-12-23',
   },
+  {
+    slug: 'emv-tag-95-tvr',
+    title: 'EMV tag 95 (TVR) explained, bit by bit',
+    lead: 'The Terminal Verification Results are five bytes in which a payment terminal notes what failed, was skipped or was unusual in a chip transaction. Decode your own value, then read what every bit means and how it leads to approve, decline or go online.',
+    description:
+      'What EMV tag 95, the Terminal Verification Results, means: all 40 bits with the rule that sets each one, common values such as 0000008000 and 8000048000, how the TVR is compared with the action codes, and a decoder for your own value.',
+    about: 'EMV · tag 95',
+    answers: 'What every TVR bit means, and why a transaction went online or was declined',
+    tools: ['emv-tlv-decoder', 'iso8583-parser'],
+    script: 'guide-tvr',
+    caveat: 'Card schemes, contactless kernels and processors add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
+    published: '2026-12-23',
+  },
 ];
 
 export const pages = [

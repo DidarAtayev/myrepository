@@ -72,7 +72,8 @@ test('every guide leads to its tools, and every tool it names shows the guide', 
   assert.equal(new Set(guides.map((g) => g.slug)).size, guides.length);
   for (const guide of guides) {
     const html = readFileSync(join(DIST, 'guides', guide.slug, 'index.html'), 'utf8');
-    assert.equal(html.includes(`class="btn primary big" href="../../${guide.tools[0]}/"`), true, `${guide.slug}: button to its main tool`);
+    // The button may hand an example over to the tool after a #.
+    assert.match(html, new RegExp(`class="btn primary big" href="\\.\\./\\.\\./${guide.tools[0]}/(#[^"]*)?"`), `${guide.slug}: button to its main tool`);
     for (const slug of guide.tools) {
       assert.ok(tools.some((t) => t.slug === slug), `${guide.slug}: unknown tool ${slug}`);
       const toolHtml = readFileSync(join(DIST, slug, 'index.html'), 'utf8');
@@ -83,4 +84,16 @@ test('every guide leads to its tools, and every tool it names shows the guide', 
 
 test('the default address of the site is its own domain', () => {
   assert.match(site.url, /^https:\/\/[a-z0-9.-]+$/);
+});
+
+test('the guide to EMV tag 95 names every TVR bit as the decoder does', async () => {
+  const { tvrBits } = await import('../src/js/lib/emv-tags.js');
+  const { readFile } = await import('node:fs/promises');
+  const guide = await readFile(new URL('../src/guides/emv-tag-95-tvr.html', import.meta.url), 'utf8');
+  const named = tvrBits(new Uint8Array([0xff, 0xff, 0xff, 0xff, 0xff])).filter((b) => !b.label.startsWith('Reserved'));
+  assert.equal(named.length, 27);
+  for (const { byte, bit, label } of named) {
+    const hex = (1 << (bit - 1)).toString(16).padStart(2, '0').toUpperCase();
+    assert.equal(guide.includes(`<td>${bit}</td><td>${hex}</td><td>${label}</td>`), true, `byte ${byte} bit ${bit}: ${label}`);
+  }
 });

@@ -303,6 +303,11 @@ function decodeDol(bytes) {
   return parts;
 }
 
+/** The bits set in a TVR (tag 95) or in an action code, which has the same layout: [{ byte, bit, label }]. */
+export function tvrBits(bytes) {
+  return decodeBits(bytes, BITS.TVR);
+}
+
 export function tagName(tag) {
   return TAGS[tag]?.[0] ?? null;
 }

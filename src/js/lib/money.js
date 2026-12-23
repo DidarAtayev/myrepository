@@ -19,7 +19,8 @@ export function fromUnits(units) {
 
 /**
  * Does opening + movements equal closing? Each argument is { credit, amount }.
- * Returns { balanced, expected, reported, difference } as text amounts, or null when an amount cannot be read.
+ * Returns { balanced, opening, movement, expected, reported, difference } as text amounts,
+ * or null when an amount cannot be read.
  */
 export function balanceCheck(opening, movements, closing) {
   const signed = (x) => {
@@ -34,6 +35,8 @@ export function balanceCheck(opening, movements, closing) {
   const gap = end - expected;
   return {
     balanced: gap === 0n,
+    opening: fromUnits(start),
+    movement: fromUnits(expected - start),
     expected: fromUnits(expected),
     reported: fromUnits(end),
     difference: fromUnits(gap < 0n ? -gap : gap),

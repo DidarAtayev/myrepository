@@ -113,6 +113,9 @@ async function readFile(file) {
  *  #input (textarea), [data-sample] buttons, #clear, optional #file (file input).
  * Dropping a file on the textarea loads it. `run` is called whenever the input changes.
  */
+// Longest input accepted from a link; far more than an address can usefully carry.
+const LINK_INPUT_LIMIT = 100000;
+
 export function wireInput({ samples = {}, run, live = true }) {
   const input = $('#input');
   const trigger = () => {
@@ -170,6 +173,26 @@ export function wireInput({ samples = {}, run, live = true }) {
       load(file);
     }
   });
+  // A link can hand over the input after "#in=", or name one of the samples after "#sample=".
+  // Guides use this to open an example in a tool. The part of an address after # stays in the
+  // browser: it is never sent to a server.
+  const fromLink = () => {
+    const m = /^#(in|sample)=(.*)$/s.exec(window.location.hash);
+    if (!m) return;
+    let value;
+    try {
+      value = decodeURIComponent(m[2]);
+    } catch {
+      return;
+    }
+    const text = m[1] === 'sample' ? (Object.hasOwn(samples, value) ? samples[value] : '') : value;
+    if (typeof text !== 'string' || text === '') return;
+    input.value = text.slice(0, LINK_INPUT_LIMIT);
+    delete input.dataset.filename;
+    trigger();
+  };
+  fromLink();
+  window.addEventListener('hashchange', fromLink);
   if (live) input.addEventListener('input', debounce(trigger, 250));
   for (const control of document.querySelectorAll('.options select, .options input')) {
     control.addEventListener('change', trigger);
