@@ -1,0 +1,93 @@
+  <h2>The short answer</h2>
+  <ol>
+    <li>Export the statement from your online banking as camt.053. You get an <code>.xml</code> file, sometimes packed into a <code>.zip</code> with one file per day or per account: unpack it first.</li>
+    <li>Open the XML in the <a href="{{root}}camt053-to-csv/">camt.053 to CSV converter</a>: press <strong>Open file…</strong>, drop the file onto the text box, or paste its content.</li>
+    <li>Look at the summary above the table: account, opening and closing balance, and the number of entries.</li>
+    <li>Choose the column separator and decimal mark that match your Excel, press <strong>Download CSV</strong> and open the downloaded file.</li>
+  </ol>
+  <p>For most European settings of Excel that means semicolon and comma; for English settings, comma and dot. The guide to <a href="{{root}}guides/open-mt940-in-excel/">opening MT940 in Excel</a> explains how to tell which one you have.</p>
+
+  <h2>What happens if you open the XML in Excel</h2>
+  <p>Excel can read XML through <strong>Data → Get Data → From File → From XML</strong>. For camt.053 the result is hard to use, because the format is deeply nested: a statement contains entries, an entry contains entry details, those contain transaction details, and the counterparty, its account and the payment reference each sit a few levels further down. Excel shows the top level and a column of cells that say “Table”, which you expand one at a time. Along the way:</p>
+  <ul>
+    <li>amounts have no sign: whether money came in or went out is in a separate element, <code>CdtDbtInd</code>;</li>
+    <li>the other party is the debtor on incoming payments and the creditor on outgoing ones, so the name you want is in a different place depending on the direction;</li>
+    <li>a batch booking is one entry with many transactions under it, and expanding it repeats the entry amount on every row.</li>
+  </ul>
+  <p>It can be done, and for an import you repeat every month a saved Power Query is a reasonable solution. For reading a statement today, converting it is quicker.</p>
+
+  <h2>What you get after converting</h2>
+  <p>One row per transaction. These are three rows from the sample statement, with some columns left out to fit the page:</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Converted statement">
+    <table>
+      <thead><tr><th scope="col">Booking date</th><th scope="col">Debit/Credit</th><th scope="col" class="num">Amount</th><th scope="col">Currency</th><th scope="col">Counterparty</th><th scope="col">Counterparty account</th><th scope="col">End-to-end ID</th><th scope="col">Transaction code</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><td class="nowrap">2026-12-15</td><td>CRDT</td><td class="num">12500.00</td><td>EUR</td><td class="nowrap">Muster GmbH</td><td class="mono nowrap">DE89370400440532013000</td><td class="mono nowrap">INV-2026-1187</td><td class="mono nowrap">PMNT/RCDT/XBCT</td><td class="nowrap">Invoice 2026-1187</td></tr>
+        <tr><td class="nowrap">2026-12-15</td><td>DBIT</td><td class="num neg">-1840.50</td><td>EUR</td><td class="nowrap">Smith &amp; Sons Supplies Ltd</td><td class="mono nowrap">GB82WEST12345698765432</td><td class="mono nowrap">SUP-88213</td><td class="mono nowrap">PMNT/ICDT/XBCT</td><td class="nowrap">Order 88213</td></tr>
+        <tr><td class="nowrap">2026-12-15</td><td>DBIT</td><td class="num neg">-35.00</td><td>EUR</td><td></td><td></td><td></td><td class="mono nowrap">ACMT/MDOP/CHRG</td><td class="nowrap">Monthly account fee</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The file itself also has the account, the statement identifier, the value date, the status, a reversal flag and the bank’s own reference for each row.</p>
+
+  <h2>How to read the columns</h2>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Column</th><th scope="col">What it tells you</th></tr></thead>
+      <tbody>
+        <tr><td>Booking date, value date</td><td>When the bank booked the entry, and the date from which the money counts for interest.</td></tr>
+        <tr><td>Amount</td><td>Negative for debits, positive for credits, so the column can be summed.</td></tr>
+        <tr><td>Status</td><td><code>BOOK</code> is booked and final. <code>PDNG</code> is pending and may still change. <code>INFO</code> is for information only.</td></tr>
+        <tr><td>Reversal</td><td>Marks an entry that cancels an earlier one.</td></tr>
+        <tr><td>Counterparty</td><td>The other side of the payment: the debtor when money comes in, the creditor when it goes out.</td></tr>
+        <tr><td>End-to-end ID</td><td>The reference the payer gave the payment. It travels unchanged through every bank, which makes it the best column for matching invoices. <code>NOTPROVIDED</code> means the payer gave none.</td></tr>
+        <tr><td>Bank reference</td><td>The reference your bank assigned to the booking. Quote it when you ask the bank about an entry.</td></tr>
+        <tr><td>Transaction code</td><td>What kind of booking it is, as domain / family / sub-family. See the examples below.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>A few transaction codes you will meet often:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">PMNT/RCDT/ESCT</td><td>Payment received: SEPA credit transfer</td></tr>
+        <tr><td class="mono nowrap">PMNT/ICDT/ESCT</td><td>Payment sent: SEPA credit transfer</td></tr>
+        <tr><td class="mono nowrap">PMNT/RCDT/XBCT</td><td>Payment received: cross-border credit transfer</td></tr>
+        <tr><td class="mono nowrap">PMNT/ICDT/XBCT</td><td>Payment sent: cross-border credit transfer</td></tr>
+        <tr><td class="mono nowrap">PMNT/RDDT/ESDD</td><td>Direct debit collected from your account: SEPA core direct debit</td></tr>
+        <tr><td class="mono nowrap">PMNT/CCRD/POSD</td><td>Card payment at a point of sale</td></tr>
+        <tr><td class="mono nowrap">ACMT/MDOP/CHRG</td><td>Account management: charges</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>camt.052, camt.053 or camt.054?</h2>
+  <p>Banks send three related messages, and the converter reads all of them:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Message</th><th scope="col">What it is</th><th scope="col">Balances</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">camt.052</td><td>Account report, usually sent during the day. May contain pending entries.</td><td>Interim</td></tr>
+        <tr><td class="mono nowrap">camt.053</td><td>Statement, usually sent at the end of the day, with booked entries.</td><td>Opening and closing</td></tr>
+        <tr><td class="mono nowrap">camt.054</td><td>Notification of single debits and credits.</td><td>None</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>To see which message and which version you have, look at the first lines of the file:</p>
+  <pre>&lt;Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.08"&gt;</pre>
+  <p>Here it is a camt.053 in version 08. Versions 02 and 08 are the ones banks send most; the converter reads version 02 and everything after it.</p>
+
+  <h2>If something looks wrong</h2>
+  <h3>The converter reports an XML error</h3>
+  <p>The message names the line. Most often the file was cut off during download, is still inside a <code>.zip</code>, or is not XML at all (a PDF statement saved under the wrong name).</p>
+  <h3>One large entry has no counterparty</h3>
+  <p>That is a batch booking: the bank booked many payments as one amount. If the file lists the single transactions with their amounts, you get one row for each. If it does not, the entry stays one row and the converter says so. Many banks deliver the breakdown separately, as camt.054.</p>
+  <h3>Everything is in one column, or amounts will not add up</h3>
+  <p>The separator or the decimal mark does not match your Excel. Download the file again with the other setting.</p>
+
+  <aside class="cta">
+    <p><strong>Have a statement to open?</strong> The converter runs in your browser. The file is not uploaded anywhere.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}camt053-to-csv/">Open the camt.053 converter</a></div>
+  </aside>
+  <p>To read the XML itself with full element names instead of abbreviations, use the <a href="{{root}}iso20022-xml-viewer/">ISO 20022 viewer</a>. If your bank offers both formats, <a href="{{root}}guides/camt053-vs-mt940/">camt.053 vs MT940</a> shows what each one carries.</p>

@@ -1,0 +1,97 @@
+  <h2>The short answer</h2>
+  <p>MT940 and camt.053 do the same job: both are end-of-day statements with an opening balance, the booked entries and a closing balance. They differ in how much they can say about each entry.</p>
+  <ul>
+    <li><strong>MT940</strong> is a SWIFT text format that is decades old. An entry is one compact line plus a few lines of free text, and every bank fills that free text in its own way.</li>
+    <li><strong>camt.053</strong> is the ISO 20022 statement, written in XML. The counterparty, its account, the payment reference and the purpose of the payment each have a place of their own.</li>
+  </ul>
+  <p>If you are setting something up today and your bank offers both, ask for camt.053.</p>
+
+  <h2>The same booking in both formats</h2>
+  <p>Muster GmbH pays an invoice of 12,500.00 euro. This is how the entry arrives:</p>
+  <div class="pair bleed">
+    <div>
+      <h3>MT940</h3>
+      <pre>:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123
+Incoming payment
+:86:MUSTER GMBH INVOICE 2026-1187</pre>
+      <p>The amount, the dates and two references are in the <code>:61:</code> line. Who paid and why is in the free text of <code>:86:</code>; the payer’s account is not there at all unless the bank chooses to add it.</p>
+    </div>
+    <div>
+      <h3>camt.053</h3>
+      <pre>&lt;Ntry&gt;
+  &lt;Amt Ccy="EUR"&gt;12500.00&lt;/Amt&gt;
+  &lt;CdtDbtInd&gt;CRDT&lt;/CdtDbtInd&gt;
+  &lt;Sts&gt;&lt;Cd&gt;BOOK&lt;/Cd&gt;&lt;/Sts&gt;
+  &lt;BookgDt&gt;&lt;Dt&gt;2026-12-15&lt;/Dt&gt;&lt;/BookgDt&gt;
+  &lt;ValDt&gt;&lt;Dt&gt;2026-12-15&lt;/Dt&gt;&lt;/ValDt&gt;
+  &lt;AcctSvcrRef&gt;FT26349000123&lt;/AcctSvcrRef&gt;
+  &lt;BkTxCd&gt;&lt;Domn&gt;
+    &lt;Cd&gt;PMNT&lt;/Cd&gt;
+    &lt;Fmly&gt;&lt;Cd&gt;RCDT&lt;/Cd&gt;&lt;SubFmlyCd&gt;XBCT&lt;/SubFmlyCd&gt;&lt;/Fmly&gt;
+  &lt;/Domn&gt;&lt;/BkTxCd&gt;
+  &lt;NtryDtls&gt;&lt;TxDtls&gt;
+    &lt;Refs&gt;
+      &lt;EndToEndId&gt;INV-2026-1187&lt;/EndToEndId&gt;
+    &lt;/Refs&gt;
+    &lt;RltdPties&gt;
+      &lt;Dbtr&gt;&lt;Pty&gt;&lt;Nm&gt;Muster GmbH&lt;/Nm&gt;&lt;/Pty&gt;&lt;/Dbtr&gt;
+      &lt;DbtrAcct&gt;&lt;Id&gt;
+        &lt;IBAN&gt;DE89370400440532013000&lt;/IBAN&gt;
+      &lt;/Id&gt;&lt;/DbtrAcct&gt;
+    &lt;/RltdPties&gt;
+    &lt;RmtInf&gt;&lt;Ustrd&gt;Invoice 2026-1187&lt;/Ustrd&gt;&lt;/RmtInf&gt;
+  &lt;/TxDtls&gt;&lt;/NtryDtls&gt;
+&lt;/Ntry&gt;</pre>
+      <p>Longer, but nothing has to be guessed: the payer’s name, the payer’s IBAN, the reference and the purpose are separate elements.</p>
+    </div>
+  </div>
+
+  <h2>Field by field</h2>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="MT940 and camt.053 compared">
+    <table>
+      <thead><tr><th scope="col">&nbsp;</th><th scope="col">MT940</th><th scope="col">camt.053</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Standard</th><td>SWIFT MT, category 9</td><td>ISO 20022, cash management</td></tr>
+        <tr><th scope="row">Syntax</th><td>Text lines that start with a tag such as <code>:61:</code></td><td>XML</td></tr>
+        <tr><th scope="row">Characters</th><td>Latin letters, digits and a few punctuation marks</td><td>UTF-8, although many banks still keep to Latin characters</td></tr>
+        <tr><th scope="row">Opening and closing balance</th><td><code>:60F:</code> and <code>:62F:</code></td><td><code>Bal</code> with the codes <code>OPBD</code> and <code>CLBD</code></td></tr>
+        <tr><th scope="row">Available balance</th><td><code>:64:</code>, and <code>:65:</code> for future dates</td><td><code>Bal</code> with the codes <code>CLAV</code> and <code>FWAV</code></td></tr>
+        <tr><th scope="row">One entry</th><td><code>:61:</code>, a single line</td><td><code>Ntry</code></td></tr>
+        <tr><th scope="row">Amount</th><td><code>12500,00</code> with a comma, and a letter <code>C</code> or <code>D</code> in front</td><td><code>12500.00</code> with a dot, and <code>CRDT</code> or <code>DBIT</code> in a separate element</td></tr>
+        <tr><th scope="row">Dates</th><td><code>261215</code>: two-digit year, month, day</td><td><code>2026-12-15</code></td></tr>
+        <tr><th scope="row">Counterparty name and account</th><td>Somewhere in the free text of <code>:86:</code>, if the bank includes them</td><td><code>RltdPties</code>: debtor, creditor and their accounts</td></tr>
+        <tr><th scope="row">Payment reference</th><td>16 characters in <code>:61:</code>; longer references are cut or moved to <code>:86:</code></td><td><code>EndToEndId</code>, up to 35 characters</td></tr>
+        <tr><th scope="row">Purpose of payment</th><td><code>:86:</code>, up to six lines of 65 characters</td><td><code>RmtInf</code>, free text or structured (for example a creditor reference)</td></tr>
+        <tr><th scope="row">Kind of transaction</th><td>A four-character code in <code>:61:</code>, such as <code>NTRF</code> for a transfer or <code>NCHG</code> for charges</td><td><code>BkTxCd</code> with domain, family and sub-family, such as <code>PMNT/RCDT/ESCT</code></td></tr>
+        <tr><th scope="row">Batch bookings</th><td>One line; the single payments are not listed</td><td>One <code>Ntry</code> that can list every payment in its own <code>TxDtls</code></td></tr>
+        <tr><th scope="row">Report during the day</th><td>MT942</td><td>camt.052</td></tr>
+        <tr><th scope="row">Notice of a single debit or credit</th><td>MT900 and MT910</td><td>camt.054</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>What the difference means in practice</h2>
+  <h3>Matching payments to invoices</h3>
+  <p>With camt.053 you match on the end-to-end reference and the payer’s IBAN, which are always in the same place. With MT940 you search the text of <code>:86:</code>, and its layout differs from bank to bank: one writes plain text, another uses numbered sub-fields such as <code>?20</code> and <code>?32</code>, a third uses code words such as <code>/EREF/</code> and <code>/REMI/</code>. A rule that works for one bank’s MT940 often fails for the next.</p>
+  <h3>Long references</h3>
+  <p>The reference in <code>:61:</code> holds 16 characters. A 20-character invoice reference is cut off there, or the bank writes <code>NONREF</code> and puts the full text into <code>:86:</code>. In camt.053 the reference has 35 characters and arrives whole.</p>
+  <h3>Salary runs and other batches</h3>
+  <p>When you send 200 payments in one file, MT940 shows one debit for the total. camt.053 can show the same total together with the 200 payments behind it, if your bank is set up to deliver them.</p>
+  <h3>Size and software</h3>
+  <p>A camt.053 file is many times larger than the same statement as MT940, and reading it takes an XML parser. Versions differ slightly too: version 02 and version 08 put the entry status and the party name in different places. Software written for one bank’s MT940 will not read camt.053, so a change of format is a small project, not a setting.</p>
+
+  <h2>Is MT940 going away?</h2>
+  <p>Slowly. Banks have been moving their statement services to ISO 20022 for years, and since November 2025 payment instructions between banks on the SWIFT network are exchanged as ISO 20022 messages. How a bank delivers statements to its own customers is its own decision, though, and many still offer MT940 alongside camt.053. If your accounting system depends on MT940, ask your bank how long it will keep providing it. If you are choosing now, choose camt.053.</p>
+
+  <h2>Which one should you use?</h2>
+  <ul>
+    <li><strong>New integration, or a system that reads both:</strong> camt.053. You get more data and fewer bank-specific rules.</li>
+    <li><strong>An older accounting or ERP system that only imports MT940:</strong> stay with MT940 until you upgrade, and find out when your bank plans to stop offering it.</li>
+    <li><strong>You only need the entries in a spreadsheet:</strong> either works. Convert the file and compare; from camt.053 you also get the counterparty and its account in separate columns.</li>
+  </ul>
+
+  <aside class="cta">
+    <p><strong>See what your own file contains.</strong> Both converters run in your browser, and nothing is uploaded.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}camt053-to-csv/">Convert camt.053</a> <a class="btn big" href="{{root}}mt940-to-csv/">Convert MT940</a></div>
+  </aside>
+  <p>For the formats themselves, see <a href="{{root}}guides/mt940-format-explained/">MT940 explained field by field</a> and <a href="{{root}}guides/open-camt053-in-excel/">how to open camt.053 in Excel</a>.</p>

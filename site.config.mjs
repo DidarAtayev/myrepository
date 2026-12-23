@@ -238,6 +238,67 @@ export const tools = [
   },
 ];
 
+// How-to pages. Each answers one question people search for and leads to a tool.
+// The body of a guide lives in src/guides/<slug>.html; `tools` lists the tools it leads to,
+// the main one first.
+export const guides = [
+  {
+    slug: 'open-mt940-in-excel',
+    title: 'How to open an MT940 file in Excel',
+    lead: 'Excel cannot read MT940 on its own: every line lands in one column. Convert the statement to CSV first. It takes about a minute, and the file never leaves your computer.',
+    description:
+      'Step by step: turn an MT940 bank statement into a table Excel can open, choose the right separator and decimal mark, and fix the usual problems with columns, amounts and account numbers.',
+    about: 'MT940 · Excel',
+    answers: 'Why Excel shows one column, and how to get a proper table',
+    tools: ['mt940-to-csv'],
+    published: '2026-12-23',
+  },
+  {
+    slug: 'open-camt053-in-excel',
+    title: 'How to open a camt.053 XML file in Excel',
+    lead: 'A camt.053 statement is an XML file. Excel can import XML, but what you get is a maze of nested tables. Converting the file to CSV gives you one row per transaction.',
+    description:
+      'Step by step: turn a camt.053 XML bank statement into a spreadsheet with one row per transaction, and learn what the columns, statuses and transaction codes mean.',
+    about: 'camt.053 · Excel',
+    answers: 'How to get one row per transaction out of the XML',
+    tools: ['camt053-to-csv', 'iso20022-xml-viewer'],
+    published: '2026-12-23',
+  },
+  {
+    slug: 'camt053-vs-mt940',
+    title: 'camt.053 vs MT940: what is the difference?',
+    lead: 'Both are account statements from your bank. MT940 is the older text format, camt.053 the XML one that replaces it. The same booking is shown here in both, side by side.',
+    description:
+      'camt.053 and MT940 compared field by field: balances, entries, counterparty, references and transaction codes, with the same booking shown in both formats.',
+    about: 'camt.053 · MT940',
+    answers: 'What each format carries, and which one to ask your bank for',
+    tools: ['camt053-to-csv', 'mt940-to-csv'],
+    published: '2026-12-23',
+  },
+  {
+    slug: 'mt940-format-explained',
+    title: 'MT940 format explained, field by field',
+    lead: 'An MT940 statement is a short list of tagged fields. Once you can read a balance and a statement line, you can read the whole file.',
+    description:
+      'The MT940 bank statement format explained: every field from :20: to :86:, how to read a balance, and the :61: statement line taken apart piece by piece.',
+    about: 'MT940 · MT942 · MT950',
+    answers: 'What every tag means, and how to read a :61: line',
+    tools: ['mt940-to-csv', 'swift-mt-parser'],
+    published: '2026-12-23',
+  },
+  {
+    slug: 'mt103-fields-explained',
+    title: 'MT103 fields explained',
+    lead: 'The MT103 is the SWIFT message for a single customer payment, and the layout of the “SWIFT copy” a bank hands out as proof of payment. This is what each field in it says.',
+    description:
+      'Every field of the SWIFT MT103 explained with an example: sender’s reference, value date and amount, ordering customer, banks in the chain, beneficiary, charges (OUR, SHA, BEN) and the UETR.',
+    about: 'MT103 · pacs.008',
+    answers: 'Who pays whom, how much, through which banks, and who bears the charges',
+    tools: ['swift-mt-parser', 'iso20022-xml-viewer'],
+    published: '2026-12-23',
+  },
+];
+
 export const pages = [
   {
     slug: 'privacy',

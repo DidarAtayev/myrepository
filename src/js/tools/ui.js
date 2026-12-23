@@ -1,5 +1,6 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
+import { decodeText } from '../lib/text.js';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 
@@ -85,13 +86,9 @@ export async function copyText(text, button) {
   setTimeout(() => (button.textContent = original), 1400);
 }
 
-function readFile(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result));
-    reader.onerror = () => reject(reader.error);
-    reader.readAsText(file);
-  });
+// Files are decoded here rather than by the browser, which would assume UTF-8.
+async function readFile(file) {
+  return decodeText(new Uint8Array(await file.arrayBuffer())).text;
 }
 
 /**

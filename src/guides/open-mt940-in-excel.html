@@ -1,0 +1,59 @@
+  <h2>The short answer</h2>
+  <ol>
+    <li>Export the statement from your online banking as MT940. The file usually ends in <code>.sta</code>, <code>.mt940</code>, <code>.940</code> or <code>.txt</code>.</li>
+    <li>Open it in the <a href="{{root}}mt940-to-csv/">MT940 to CSV converter</a>: press <strong>Open file…</strong>, drop the file onto the text box, or paste its content.</li>
+    <li>Look at the summary above the table: account, opening and closing balance, number of entries, and <strong>Balance check: passed</strong>.</li>
+    <li>Choose the column separator and decimal mark that match your Excel (see below), press <strong>Download CSV</strong> and open the downloaded file.</li>
+  </ol>
+
+  <h2>Why Excel cannot open MT940 directly</h2>
+  <p>MT940 is a text format made for bank systems, not for spreadsheets. Each booking is one line that starts with <code>:61:</code>, with the dates, the amount and the references written one after another without separators. The description follows in field <code>:86:</code>:</p>
+  <pre>:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123
+:86:MUSTER GMBH INVOICE 2026-1187</pre>
+  <p>Open that in Excel and you get two cells of text in column A. The value date (15 December 2026), the entry date, the credit mark <code>C</code>, the amount of 12,500.00 and two references are all in there, but Excel cannot tell where one ends and the next begins. Some parts are optional, so they do not even sit at fixed positions. The <a href="{{root}}guides/mt940-format-explained/">MT940 format guide</a> takes this line apart piece by piece.</p>
+
+  <h2>What you get after converting</h2>
+  <p>One row per booking, with each piece in its own column. These are two rows of the sample statement; the file also repeats the account and the statement number on every row.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Converted statement">
+    <table>
+      <thead><tr><th scope="col">Value date</th><th scope="col">Entry date</th><th scope="col">Debit/Credit</th><th scope="col" class="num">Amount</th><th scope="col">Currency</th><th scope="col">Type</th><th scope="col">Reference</th><th scope="col">Bank reference</th><th scope="col">Description</th></tr></thead>
+      <tbody>
+        <tr><td class="nowrap">2026-12-15</td><td class="nowrap">2026-12-15</td><td>CRDT</td><td class="num">12500.00</td><td>EUR</td><td>NTRF</td><td class="mono nowrap">INV-2026-1187</td><td class="mono nowrap">FT26349000123</td><td class="nowrap">Incoming payment | MUSTER GMBH INVOICE 2026-1187</td></tr>
+        <tr><td class="nowrap">2026-12-15</td><td class="nowrap">2026-12-15</td><td>DBIT</td><td class="num neg">-35.00</td><td>EUR</td><td>NCHG</td><td class="mono nowrap">NONREF</td><td class="mono nowrap">CH26349000789</td><td class="nowrap">MONTHLY ACCOUNT FEE</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Debits are negative and credits positive, so the Amount column can simply be summed. Dates are written as <code>2026-12-15</code>, which sorts correctly in any spreadsheet. If the file holds several statements (banks often put one per day into the same file), all of them are converted, and you can filter by account and statement number.</p>
+
+  <h2>Which separator and decimal mark to choose</h2>
+  <p>A CSV file does not say how its columns are separated. Excel decides from the regional settings of your computer, so the file has to match them:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Your Excel writes numbers as</th><th scope="col">Column separator</th><th scope="col">Decimal mark</th></tr></thead>
+      <tbody>
+        <tr><td><span class="mono">1,234.56</span><br><span class="sub">English settings: US, UK and others</span></td><td>Comma</td><td>Dot</td></tr>
+        <tr><td><span class="mono">1.234,56</span> or <span class="mono">1 234,56</span><br><span class="sub">most of continental Europe: German, French, Russian and others</span></td><td>Semicolon</td><td>Comma</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Not sure which one you have? Type <code>=1/2</code> into an empty cell. If Excel shows <code>0.5</code>, use comma and dot. If it shows <code>0,5</code>, use semicolon and comma.</p>
+
+  <h2>If something looks wrong</h2>
+  <h3>Everything is in one column</h3>
+  <p>The separator does not match your Excel. Download the file again with the other separator, or in Excel use <strong>Data → From Text/CSV</strong> and pick the delimiter there.</p>
+  <h3>Amounts are left-aligned and will not add up</h3>
+  <p>Excel is treating them as text because the decimal mark does not match. Download again with the other decimal mark.</p>
+  <h3>Long account numbers show as 1.23E+15, or leading zeros disappear</h3>
+  <p>Excel converts anything that looks like a number, and it keeps only 15 digits. An IBAN is safe because it starts with letters; an all-digit account number or reference is not. Import the file with <strong>Data → From Text/CSV</strong>, press <strong>Transform Data</strong> and set those columns to Text. In Excel for Microsoft 365 and Excel 2024 you can also switch the conversions off under <strong>File → Options → Data → Automatic Data Conversion</strong>.</p>
+  <h3>The balance check says FAILED</h3>
+  <p>The opening balance plus all entries does not equal the closing balance. Usually the file was cut off, or one statement line is written in a way the converter could not read; in that case a warning above the table quotes the line. Do not rely on the totals until this is cleared up.</p>
+  <h3>Letters with accents come out wrong</h3>
+  <p>The converter reads files saved as UTF-8 or as Windows-1252, the two encodings banks normally use for these files. If accented letters still come out wrong, open the file in a text editor, save it as UTF-8 and convert it again.</p>
+
+  <h2>Can I do it with Excel formulas instead?</h2>
+  <p>For one line, yes. For a whole statement it is fragile: in a <code>:61:</code> line the entry date and the funds code are optional, the debit or credit mark is one letter or two, and the amount has no fixed length, so a formula that cuts at fixed positions breaks on the first line that differs. Descriptions in <code>:86:</code> can also run over several lines. A converter that knows the format handles these cases, and it tells you when a statement does not balance instead of quietly giving you an incomplete table.</p>
+
+  <aside class="cta">
+    <p><strong>Have a statement to open?</strong> The converter runs in your browser. The file is not uploaded anywhere.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}mt940-to-csv/">Open the MT940 converter</a></div>
+  </aside>

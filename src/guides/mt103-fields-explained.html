@@ -1,0 +1,131 @@
+  <h2>An MT103 from start to finish</h2>
+  <p>MT103 is the “Single Customer Credit Transfer”: one bank telling another to pay one beneficiary on behalf of one customer. In this example, Example Trading LLC in Tbilisi pays 12,500.00 euro to Muster GmbH in Frankfurt for an invoice:</p>
+  <pre class="bleed">{1:F01EXMPGE20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{3:{121:c8b66b47-2bd9-48fe-be90-93c2096f27d2}}{4:
+:20:PAY-2026-000123
+:23B:CRED
+:32A:261215EUR12500,00
+:33B:EUR12500,00
+:50K:/GE29NB0000000101904917
+EXAMPLE TRADING LLC
+12 RUSTAVELI AVENUE
+TBILISI, GEORGIA
+:52A:EXMPGE20
+:57A:EXMPDEF0
+:59:/DE89370400440532013000
+MUSTER GMBH
+HAUPTSTRASSE 1
+60311 FRANKFURT AM MAIN
+:70:INVOICE 2026-1187
+:71A:SHA
+-}{5:{CHK:123456789ABC}}</pre>
+  <p>The message has five blocks in curly brackets. Blocks 1, 2, 3 and 5 are added by the bank’s systems; the payment itself is in block 4, as a list of fields that each start with a tag between colons. A payment confirmation from a bank often shows only block 4.</p>
+
+  <h2>The fields of the payment</h2>
+  <p>These are the fields you will meet, in the order in which they appear. “Required” means the message is not valid without the field; the others appear only when the payment needs them.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="MT103 fields">
+    <table>
+      <thead><tr><th scope="col">Tag</th><th scope="col">Name</th><th scope="col">Required</th><th scope="col">What it says</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">:20:</span></td><td>Sender’s Reference</td><td>Yes</td><td>The sending bank’s reference for the payment, up to 16 characters. Quote it when you ask the sending bank about the payment.</td></tr>
+        <tr><td><span class="tagchip">:13C:</span></td><td>Time Indication</td><td>No</td><td>A time linked to settlement, such as a deadline by which the payment must arrive. Rare.</td></tr>
+        <tr><td><span class="tagchip">:23B:</span></td><td>Bank Operation Code</td><td>Yes</td><td>The type of operation. Almost always <code>CRED</code>, an ordinary credit transfer.</td></tr>
+        <tr><td><span class="tagchip">:23E:</span></td><td>Instruction Code</td><td>No</td><td>A special instruction, for example <code>SDVA</code> for same-day value or <code>INTC</code> for a payment within one group of companies.</td></tr>
+        <tr><td><span class="tagchip">:26T:</span></td><td>Transaction Type Code</td><td>No</td><td>The nature of the payment, such as salaries or dividends, where that has to be reported.</td></tr>
+        <tr><td><span class="tagchip">:32A:</span></td><td>Value Date / Currency / Interbank Settled Amount</td><td>Yes</td><td>The date, the currency and the amount that moves between the banks.</td></tr>
+        <tr><td><span class="tagchip">:33B:</span></td><td>Currency / Instructed Amount</td><td>Sometimes</td><td>The amount the customer originally instructed, before charges were taken off or the currency was converted.</td></tr>
+        <tr><td><span class="tagchip">:36:</span></td><td>Exchange Rate</td><td>Sometimes</td><td>The rate used when <code>:33B:</code> and <code>:32A:</code> are in different currencies.</td></tr>
+        <tr><td><span class="tagchip">:50A:</span> <span class="tagchip">:50F:</span> <span class="tagchip">:50K:</span></td><td>Ordering Customer</td><td>Yes</td><td>Who pays: account number, name and address.</td></tr>
+        <tr><td><span class="tagchip">:52A:</span> <span class="tagchip">:52D:</span></td><td>Ordering Institution</td><td>No</td><td>The payer’s bank, when it is not the bank that sent the message.</td></tr>
+        <tr><td><span class="tagchip">:53A:</span> <span class="tagchip">:53B:</span> <span class="tagchip">:53D:</span></td><td>Sender’s Correspondent</td><td>No</td><td>The bank or account through which the sender will reimburse the receiver.</td></tr>
+        <tr><td><span class="tagchip">:54A:</span> <span class="tagchip">:54B:</span> <span class="tagchip">:54D:</span></td><td>Receiver’s Correspondent</td><td>No</td><td>The bank at which the receiver will get the funds.</td></tr>
+        <tr><td><span class="tagchip">:56A:</span> <span class="tagchip">:56C:</span> <span class="tagchip">:56D:</span></td><td>Intermediary Institution</td><td>No</td><td>A bank between the receiver of the message and the beneficiary’s bank.</td></tr>
+        <tr><td><span class="tagchip">:57A:</span> <span class="tagchip">:57B:</span> <span class="tagchip">:57C:</span> <span class="tagchip">:57D:</span></td><td>Account With Institution</td><td>No</td><td>The beneficiary’s bank, when it is not the receiver of the message.</td></tr>
+        <tr><td><span class="tagchip">:59:</span> <span class="tagchip">:59A:</span> <span class="tagchip">:59F:</span></td><td>Beneficiary Customer</td><td>Yes</td><td>Who is paid: account number, name and address.</td></tr>
+        <tr><td><span class="tagchip">:70:</span></td><td>Remittance Information</td><td>No</td><td>What the payment is for, up to four lines of 35 characters. This is the text the beneficiary sees.</td></tr>
+        <tr><td><span class="tagchip">:71A:</span></td><td>Details of Charges</td><td>Yes</td><td>Who bears the charges: <code>OUR</code>, <code>SHA</code> or <code>BEN</code>. See below.</td></tr>
+        <tr><td><span class="tagchip">:71F:</span></td><td>Sender’s Charges</td><td>Sometimes</td><td>Charges already deducted by the sender and by banks before it. Can repeat, one line per bank.</td></tr>
+        <tr><td><span class="tagchip">:71G:</span></td><td>Receiver’s Charges</td><td>Sometimes</td><td>With <code>OUR</code>: the receiver’s charges, which the sender has paid in advance.</td></tr>
+        <tr><td><span class="tagchip">:72:</span></td><td>Sender to Receiver Information</td><td>No</td><td>Instructions from bank to bank, introduced by code words such as <code>/ACC/</code> or <code>/INS/</code>. Not meant for the beneficiary.</td></tr>
+        <tr><td><span class="tagchip">:77B:</span></td><td>Regulatory Reporting</td><td>No</td><td>Information that the authorities of the sender’s or receiver’s country require.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The letter after a tag number is the format of the field, not a different field. For banks, <code>A</code> means the bank is given as a BIC, <code>D</code> as a name and address, and <code>B</code> or <code>C</code> as a location or a clearing code. For the ordering customer, <code>K</code> is a free-format name and address, <code>F</code> a structured one with numbered lines, and <code>A</code> a BIC.</p>
+
+  <h2>Reading the amount: 32A, 33B and the charges</h2>
+  <p>Field <code>:32A:</code> runs three things together:</p>
+  <pre>:32A:261215EUR12500,00</pre>
+  <p>The value date is 15 December 2026 (<code>261215</code>, as year, month, day), the currency is <code>EUR</code>, and the amount is 12,500.00. The decimal mark is always a comma and there are no thousands separators.</p>
+  <p>Field <code>:71A:</code> says who bears the banks’ charges, and that decides how the other amount fields behave:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Who pays</th><th scope="col">What you see in the message</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">OUR</td><td>The ordering customer pays all charges.</td><td>The beneficiary receives the full amount. The receiver’s charges may be shown in <code>:71G:</code>.</td></tr>
+        <tr><td class="mono">SHA</td><td>Each side pays its own bank.</td><td>Banks on the way may deduct their charges and list them in <code>:71F:</code>.</td></tr>
+        <tr><td class="mono">BEN</td><td>The beneficiary pays all charges.</td><td>Every bank deducts its charge and lists it in <code>:71F:</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>When charges have been deducted, the instructed amount minus the charges gives the settled amount. A payment of 12,500.00 euro from which the sending bank took 15.00 looks like this:</p>
+  <pre>:32A:261215EUR12485,00
+:33B:EUR12500,00
+:71A:BEN
+:71F:EUR15,00</pre>
+  <p>This is the usual explanation when a beneficiary receives a little less than the invoice amount.</p>
+
+  <h2>Who is who: the banks in the chain</h2>
+  <p>A payment can pass through several banks. Read from payer to beneficiary, the parties are:</p>
+  <ol>
+    <li><code>:50:</code> the ordering customer, who pays;</li>
+    <li><code>:52:</code> the ordering institution, the payer’s bank, if it is not the sender;</li>
+    <li>the sender of the message, named in block 1;</li>
+    <li><code>:53:</code> and <code>:54:</code> the correspondents, through which the money is settled between sender and receiver;</li>
+    <li>the receiver of the message, named in block 2;</li>
+    <li><code>:56:</code> an intermediary institution, if one is needed;</li>
+    <li><code>:57:</code> the account with institution, the beneficiary’s bank;</li>
+    <li><code>:59:</code> the beneficiary customer, who is paid.</li>
+  </ol>
+  <p>In the example the chain is short: the sender <code>EXMPGE20</code> is also the payer’s bank, and the receiver <code>EXMPDEF0</code> is also the beneficiary’s bank.</p>
+
+  <h2>The header blocks and the UETR</h2>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Block</th><th scope="col">Name</th><th scope="col">What to look for</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">{1:}</td><td>Basic header</td><td>The sender: after <code>F01</code> come the sender’s BIC, a terminal letter and a branch code.</td></tr>
+        <tr><td class="mono">{2:}</td><td>Application header</td><td><code>I103</code> is the message as it was sent, followed by the receiver’s BIC. A received copy starts with <code>O103</code> and carries the sender’s address and the times of sending and delivery instead.</td></tr>
+        <tr><td class="mono">{3:}</td><td>User header</td><td><code>{121:}</code> is the UETR. <code>{119:STP}</code> marks the stricter MT103 STP variant.</td></tr>
+        <tr><td class="mono">{4:}</td><td>Text</td><td>The fields of the payment.</td></tr>
+        <tr><td class="mono">{5:}</td><td>Trailer</td><td>Technical: a checksum and flags such as a possible duplicate.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The UETR (“unique end-to-end transaction reference”) is a 36-character identifier that stays the same at every bank the payment passes through. It is the best thing to quote when a payment has to be traced: any bank in the chain can look it up.</p>
+
+  <h2>MT103 and ISO 20022</h2>
+  <p>Since November 2025, banks exchange cross-border customer payments on the SWIFT network as ISO 20022 messages: the pacs.008 has taken the place of the MT103. The MT103 has not disappeared, though. Years of archived payments are in this format, many bank systems still work with it internally, and some banks still give their customers confirmations laid out like one. The same information is in both:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">MT103</th><th scope="col">pacs.008</th></tr></thead>
+      <tbody>
+        <tr><td><code>:20:</code> Sender’s Reference</td><td><code>InstrId</code></td></tr>
+        <tr><td><code>{121:}</code> UETR</td><td><code>UETR</code></td></tr>
+        <tr><td><code>:32A:</code> Value date and settled amount</td><td><code>IntrBkSttlmDt</code> and <code>IntrBkSttlmAmt</code></td></tr>
+        <tr><td><code>:33B:</code> Instructed amount</td><td><code>InstdAmt</code></td></tr>
+        <tr><td><code>:50:</code> Ordering customer</td><td><code>Dbtr</code> and <code>DbtrAcct</code></td></tr>
+        <tr><td><code>:52:</code> Ordering institution</td><td><code>DbtrAgt</code></td></tr>
+        <tr><td><code>:56:</code> Intermediary institution</td><td><code>IntrmyAgt1</code></td></tr>
+        <tr><td><code>:57:</code> Account with institution</td><td><code>CdtrAgt</code></td></tr>
+        <tr><td><code>:59:</code> Beneficiary customer</td><td><code>Cdtr</code> and <code>CdtrAcct</code></td></tr>
+        <tr><td><code>:70:</code> Remittance information</td><td><code>RmtInf</code></td></tr>
+        <tr><td><code>:71A:</code> <code>OUR</code> / <code>SHA</code> / <code>BEN</code></td><td><code>ChrgBr</code> <code>DEBT</code> / <code>SHAR</code> / <code>CRED</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <aside class="cta">
+    <p><strong>Have a message to read?</strong> Paste it and get every block and field named. It is decoded in your browser and sent nowhere.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}swift-mt-parser/">Open the SWIFT MT parser</a></div>
+  </aside>
+  <p>For the ISO 20022 version of a payment, the <a href="{{root}}iso20022-xml-viewer/">ISO 20022 viewer</a> shows a pacs.008 with full element names.</p>

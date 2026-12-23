@@ -1,7 +1,7 @@
 // Static site generator: turns site.config.mjs + src/ into dist/.
 // No dependencies; run with `node build.mjs` (SITE_URL overrides the address in site.config.mjs).
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { groups, pages, site, tools } from './site.config.mjs';
+import { groups, guides, pages, site, tools } from './site.config.mjs';
 import { listIbanCountries } from './src/js/lib/iban.js';
 
 const SRC = new URL('./src/', import.meta.url);
@@ -13,7 +13,7 @@ const esc = (s) =>
 // Inline <script type="application/ld+json"> content must not be able to close the tag.
 const jsonLd = (data) => JSON.stringify(data).replace(/</g, '\\u003c');
 
-function layout({ path, root, title, description, body, script, structured = [] }) {
+function layout({ path, root, title, description, body, script, structured = [], type = 'website' }) {
   const canonical = site.url ? `${site.url}/${path}` : null;
   return `<!doctype html>
 <html lang="${site.lang}">
@@ -26,7 +26,7 @@ function layout({ path, root, title, description, body, script, structured = [] 
 <meta name="referrer" content="no-referrer">
 ${canonical ? `<link rel="canonical" href="${esc(canonical)}">\n` : ''}<meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:type" content="website">
+<meta property="og:type" content="${type}">
 ${canonical ? `<meta property="og:url" content="${esc(canonical)}">\n` : ''}<link rel="icon" href="${root}assets/icon.svg" type="image/svg+xml">
 <link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="${root}assets/fonts/ibm-plex-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -40,6 +40,7 @@ ${structured.map((d) => `<script type="application/ld+json">${jsonLd(d)}</script
     <a class="brand" href="${root || './'}">${esc(site.name)}</a>
     <nav aria-label="Main">
       <a href="${root || './'}#tools">All tools</a>
+      <a href="${root}guides/">Guides</a>
       <a href="${root}privacy/">Privacy</a>
     </nav>
   </div>
@@ -82,6 +83,20 @@ function toolTable(items, root, { head = false } = {}) {
     `<tr><td class="no">${String(tools.indexOf(t) + 1).padStart(2, '0')}</td><th scope="row" class="tool"><a href="${root}${t.slug}/">${esc(t.name)}</a></th><td class="reads">${esc(t.reads)}</td><td class="gives">${esc(t.gives)}</td></tr>`;
   const thead = head
     ? '<thead><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Tool</th><th scope="col" class="reads">Reads</th><th scope="col" class="gives">Gives you</th></tr></thead>\n'
+    : '';
+  return `<table class="index">
+${thead}<tbody>
+${items.map(row).join('\n')}
+</tbody>
+</table>`;
+}
+
+// The list of guides uses the same ledger: number, guide, what it is about, what it answers.
+function guideTable(items, root, { head = false } = {}) {
+  const row = (g) =>
+    `<tr><td class="no">${String(guides.indexOf(g) + 1).padStart(2, '0')}</td><th scope="row" class="tool"><a href="${root}guides/${g.slug}/">${esc(g.title)}</a></th><td class="reads">${esc(g.about)}</td><td class="gives">${esc(g.answers)}</td></tr>`;
+  const thead = head
+    ? '<thead><tr><th scope="col" class="no">No.</th><th scope="col" class="tool">Guide</th><th scope="col" class="reads">About</th><th scope="col" class="gives">Answers</th></tr></thead>\n'
     : '';
   return `<table class="index">
 ${thead}<tbody>
@@ -144,7 +159,12 @@ ${toolTable(items, '', { head: i === 0 })}
 <div id="tools">
 ${sections}
 </div>
-${SAMPLE}`;
+${SAMPLE}
+<section class="guides">
+  <h2>Guides</h2>
+  <p>Short explanations of the formats, for when you have a file in front of you and a job to finish.</p>
+${guideTable(guides, '', { head: true })}
+</section>`;
 
   return layout({
     path: '',
@@ -168,6 +188,7 @@ async function toolPage(tool) {
   const fragment = await readFile(new URL(`pages/${tool.slug}.html`, SRC), 'utf8');
   const related = tools.filter((t) => t.slug !== tool.slug && t.group === tool.group);
   const others = related.length > 0 ? related : tools.filter((t) => t.slug !== tool.slug).slice(0, 3);
+  const toolGuides = guides.filter((g) => g.tools.includes(tool.slug));
 
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="../">All tools</a> <span aria-hidden="true">/</span> <span>${esc(tool.name)}</span></nav>
 <h1>${esc(tool.h1)}</h1>
@@ -177,7 +198,11 @@ ${fill(fragment, '../')}
   <h2>Questions and answers</h2>
 ${tool.faqs.map(([q, a]) => `  <details>\n    <summary>${esc(q)}</summary>\n    <p>${esc(a)}</p>\n  </details>`).join('\n')}
 </section>
-<section class="related">
+${
+  toolGuides.length > 0
+    ? `<section class="related">\n  <h2 class="label ruled">Guides</h2>\n${guideTable(toolGuides, '../')}\n</section>\n`
+    : ''
+}<section class="related">
   <h2 class="label ruled">Related tools</h2>
 ${toolTable(others, '../')}
 </section>`;
@@ -213,6 +238,76 @@ ${toolTable(others, '../')}
   });
 }
 
+const longDate = (iso) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+async function guidePage(guide) {
+  const root = '../../';
+  const fragment = await readFile(new URL(`guides/${guide.slug}.html`, SRC), 'utf8');
+  const guideTools = guide.tools.map((slug) => {
+    const tool = tools.find((t) => t.slug === slug);
+    if (!tool) throw new Error(`Guide ${guide.slug} names an unknown tool: ${slug}`);
+    return tool;
+  });
+  const others = guides.filter((g) => g !== guide);
+  // The table lists them in the order of the site's own list of tools.
+  const listedTools = [...guideTools].sort((a, b) => tools.indexOf(a) - tools.indexOf(b));
+
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="${root}">All tools</a> <span aria-hidden="true">/</span> <a href="../">Guides</a> <span aria-hidden="true">/</span> <span>${esc(guide.title)}</span></nav>
+<h1>${esc(guide.title)}</h1>
+<p class="lead">${esc(guide.lead)}</p>
+<article class="prose guide">
+${fill(fragment, root)}
+  <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. Banks differ in the details, so treat your own bank’s documentation as the last word.</p>
+</article>
+<section class="related">
+  <h2 class="label ruled">Tools for this</h2>
+${toolTable(listedTools, root)}
+</section>
+<section class="related">
+  <h2 class="label ruled">More guides</h2>
+${guideTable(others, root)}
+</section>`;
+
+  return layout({
+    path: `guides/${guide.slug}/`,
+    root,
+    title: `${guide.title} – ${site.name}`,
+    description: guide.description,
+    body,
+    type: 'article',
+    structured: [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: guide.title,
+        description: guide.description,
+        datePublished: guide.published,
+        dateModified: guide.updated ?? guide.published,
+        author: { '@type': 'Organization', name: site.name },
+        publisher: { '@type': 'Organization', name: site.name },
+        ...(site.url ? { url: `${site.url}/guides/${guide.slug}/`, mainEntityOfPage: `${site.url}/guides/${guide.slug}/` } : {}),
+      },
+    ],
+  });
+}
+
+function guidesIndex() {
+  const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="../">All tools</a> <span aria-hidden="true">/</span> <span>Guides</span></nav>
+<h1>Guides</h1>
+<p class="lead">Short explanations of payment and statement formats, for when you have a file in front of you and a job to finish. Each one ends at a tool that does the work.</p>
+${guideTable(guides, '../', { head: true })}`;
+
+  return layout({
+    path: 'guides/',
+    root: '../',
+    title: `Guides to MT940, camt.053 and SWIFT MT messages – ${site.name}`,
+    description:
+      'Plain-language guides to bank statement and payment message formats: opening MT940 and camt.053 files in Excel, MT940 and MT103 field by field, and camt.053 compared with MT940.',
+    body,
+  });
+}
+
 async function plainPage(page) {
   const fragment = await readFile(new URL(`pages/${page.slug}.html`, SRC), 'utf8');
   return layout({
@@ -238,6 +333,8 @@ await cp(new URL('js/', SRC), new URL('js/', DIST), { recursive: true });
 await write('index.html', homePage());
 for (const tool of tools) await write(`${tool.slug}/index.html`, await toolPage(tool));
 for (const page of pages) await write(`${page.slug}/index.html`, await plainPage(page));
+await write('guides/index.html', guidesIndex());
+for (const guide of guides) await write(`guides/${guide.slug}/index.html`, await guidePage(guide));
 await write(
   '404.html',
   layout({
@@ -250,7 +347,13 @@ await write(
 );
 
 if (site.url) {
-  const urls = ['', ...tools.map((t) => `${t.slug}/`), ...pages.map((p) => `${p.slug}/`)];
+  const urls = [
+    '',
+    ...tools.map((t) => `${t.slug}/`),
+    'guides/',
+    ...guides.map((g) => `guides/${g.slug}/`),
+    ...pages.map((p) => `${p.slug}/`),
+  ];
   await write(
     'sitemap.xml',
     `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
@@ -263,4 +366,4 @@ if (site.url) {
   console.log('Note: the site has no address, so canonical links and sitemap.xml were skipped.');
 }
 
-console.log(`Built ${tools.length + pages.length + 2} pages into dist/`);
+console.log(`Built ${tools.length + guides.length + pages.length + 3} pages into dist/`);

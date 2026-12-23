@@ -240,6 +240,34 @@ details.tree-fold > summary::marker { color: var(--muted); }
 .faq summary { cursor: pointer; font-weight: 600; }
 .faq details p { margin: 10px 0 2px; color: var(--text2); }
 .related { margin-top: 56px; }
+.related + .related { margin-top: 36px; }
+
+/* Guide: an article with message samples and field tables. */
+.guides { border-top: 1px solid var(--ink); padding-top: 48px; margin-top: 56px; }
+.guides h2 { font-size: 1.75rem; line-height: 1.15; margin: 0; }
+.guides > p { margin: 8px 0 20px; color: var(--text2); max-width: 56ch; }
+.guide > :first-child { margin-top: 32px; }
+.guide h3 { margin-top: 28px; }
+/* A message sample, set off by an ink rule down its left side like a quoted telex. */
+.guide pre { margin: 14px 0; padding: 12px 16px; background: var(--field); border-left: 3px solid var(--ink); overflow-x: auto; font-size: 0.8125rem; line-height: 1.6; tab-size: 2; }
+/* A sample is set in a smaller face, so it gets more characters to match the width of the text. */
+.guide > pre { max-width: 80ch; }
+.guide .table-wrap { margin: 16px 0; }
+.guide td, .guide th { vertical-align: top; }
+/* Wide tables and side-by-side samples may use the full page width. */
+.guide > .bleed { max-width: none; }
+/* On a phone a wide table scrolls sideways instead of squeezing its columns. */
+.guide > .bleed > table { min-width: 720px; }
+.guide table code { white-space: nowrap; }
+.guide .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 32px; margin: 14px 0; }
+.guide .pair > div { min-width: 0; }
+.guide .pair h3 { margin-top: 12px; }
+.guide .sub { margin-top: 40px; }
+/* Where the article hands over to the tool. */
+.cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 32px; margin: 36px 0 8px; padding: 18px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.cta p { flex: 1 1 280px; margin: 0; color: var(--text2); }
+.cta strong { color: var(--ink); font-weight: 600; }
+.cta .actions { flex: 0 1 auto; min-width: 0; }
 
 @media (max-width: 640px) {
   .wrap { padding: 0 16px; }

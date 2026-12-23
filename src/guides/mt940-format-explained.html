@@ -1,0 +1,124 @@
+  <h2>A complete statement</h2>
+  <p>MT940 is the SWIFT “Customer Statement Message”: the statement of one account, usually for one day. This is a whole one, with four entries:</p>
+  <pre>:20:STMT-20261216
+:25:GE29NB0000000101904917
+:28C:00245/001
+:60F:C261214EUR25000,00
+:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123
+Incoming payment
+:86:MUSTER GMBH INVOICE 2026-1187
+:61:2612151215D1840,50NTRFSUP-88213//FT26349000456
+:86:ACME SUPPLIES LTD ORDER 88213
+:61:2612151215D35,00NCHGNONREF//CH26349000789
+:86:MONTHLY ACCOUNT FEE
+:61:2612161216C320,75NTRFREFUND-4471//FT26350000111
+:86:NORTHWIND SARL REFUND 4471
+:62F:C261216EUR35945,25
+:64:C261216EUR35945,25</pre>
+  <p>Every field starts on a new line with its tag between colons. The order is fixed: reference, account, statement number, opening balance, the entries, closing balance. A file from your bank often holds several statements one after another, each starting again at <code>:20:</code>, and may wrap each one in SWIFT header blocks such as <code>{1:…}{2:…}{4:</code> … <code>-}</code>.</p>
+
+  <h2>The fields</h2>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="MT940 fields">
+    <table>
+      <thead><tr><th scope="col">Tag</th><th scope="col">Name</th><th scope="col">Required</th><th scope="col">What it holds</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tagchip">:20:</span></td><td>Transaction Reference Number</td><td>Yes</td><td>The bank’s reference for this statement message, up to 16 characters.</td></tr>
+        <tr><td><span class="tagchip">:21:</span></td><td>Related Reference</td><td>No</td><td>Present only when the statement answers a request (an MT920).</td></tr>
+        <tr><td><span class="tagchip">:25:</span></td><td>Account Identification</td><td>Yes</td><td>The account number, often an IBAN, up to 35 characters.</td></tr>
+        <tr><td><span class="tagchip">:28C:</span></td><td>Statement Number / Sequence Number</td><td>Yes</td><td>The number of the statement and, after the slash, the page when a statement is split over several messages.</td></tr>
+        <tr><td><span class="tagchip">:60F:</span></td><td>Opening Balance</td><td>Yes</td><td>The booked balance at the start. <code>:60M:</code> is used instead on the second and later pages.</td></tr>
+        <tr><td><span class="tagchip">:61:</span></td><td>Statement Line</td><td>No, repeats</td><td>One entry: dates, debit or credit, amount, type and references.</td></tr>
+        <tr><td><span class="tagchip">:86:</span></td><td>Information to Account Owner</td><td>No</td><td>Free text about the entry above it, up to six lines of 65 characters.</td></tr>
+        <tr><td><span class="tagchip">:62F:</span></td><td>Closing Balance (Booked Funds)</td><td>Yes</td><td>The booked balance at the end. <code>:62M:</code> is used on every page but the last.</td></tr>
+        <tr><td><span class="tagchip">:64:</span></td><td>Closing Available Balance</td><td>No</td><td>The part of the closing balance that is available to use.</td></tr>
+        <tr><td><span class="tagchip">:65:</span></td><td>Forward Available Balance</td><td>No, repeats</td><td>The balance that will be available on a later value date.</td></tr>
+        <tr><td><span class="tagchip">:86:</span></td><td>Information to Account Owner</td><td>No</td><td>At the very end, after the balances: free text about the statement as a whole.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>How to read a balance</h2>
+  <p>All balance fields (<code>:60F:</code>, <code>:62F:</code>, <code>:64:</code>, <code>:65:</code>) have the same four parts, written without spaces:</p>
+  <pre>:60F:C261214EUR25000,00</pre>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Part</th><th scope="col">In the example</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Debit or credit mark</td><td class="mono">C</td><td><code>C</code>: the account is in credit. <code>D</code>: it is overdrawn.</td></tr>
+        <tr><td>Date</td><td class="mono">261214</td><td>14 December 2026, as year, month, day with two digits each.</td></tr>
+        <tr><td>Currency</td><td class="mono">EUR</td><td>The ISO 4217 code of the account currency.</td></tr>
+        <tr><td>Amount</td><td class="mono">25000,00</td><td>25,000.00. The decimal mark is always a comma, there are no thousands separators, and the amount never carries a sign.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The letter after the tag number says where you are in a multi-page statement: <code>F</code> is the first opening or the final closing balance, <code>M</code> an intermediate one that only carries the running total to the next page.</p>
+
+  <h2>How to read a statement line</h2>
+  <p>The <code>:61:</code> line packs up to nine pieces of information into one string. Here is the first entry of the statement above, taken apart:</p>
+  <pre>:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123
+Incoming payment</pre>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Parts of a statement line">
+    <table>
+      <thead><tr><th scope="col">No.</th><th scope="col">Part</th><th scope="col">In the example</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">1</td><td>Value date</td><td class="mono">261215</td><td>15 December 2026: the date from which the amount counts for interest.</td></tr>
+        <tr><td class="mono">2</td><td>Entry date <span class="sub">(optional)</span></td><td class="mono">1215</td><td>Month and day of booking. There is no year; it is taken from the value date.</td></tr>
+        <tr><td class="mono">3</td><td>Debit or credit mark</td><td class="mono">C</td><td><code>C</code> credit, <code>D</code> debit, <code>RC</code> reversal of a credit (money out), <code>RD</code> reversal of a debit (money in).</td></tr>
+        <tr><td class="mono">4</td><td>Funds code <span class="sub">(optional)</span></td><td class="mono">–</td><td>One letter, the third letter of the currency code. Rarely used.</td></tr>
+        <tr><td class="mono">5</td><td>Amount</td><td class="mono">12500,00</td><td>12,500.00, written like the balances.</td></tr>
+        <tr><td class="mono">6</td><td>Transaction type</td><td class="mono">NTRF</td><td>A letter and a three-character code; see the table below.</td></tr>
+        <tr><td class="mono">7</td><td>Reference for the account owner</td><td class="mono">INV-2026-1187</td><td>Your reference, up to 16 characters. <code>NONREF</code> when there is none.</td></tr>
+        <tr><td class="mono">8</td><td>Bank reference <span class="sub">(optional)</span></td><td class="mono">//FT26349000123</td><td>The reference your bank gave the booking, after two slashes.</td></tr>
+        <tr><td class="mono">9</td><td>Supplementary details <span class="sub">(optional)</span></td><td class="mono">Incoming payment</td><td>Up to 34 characters on a second line.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Two of the parts are optional and sit in the middle of the string, which is why a statement line cannot be cut at fixed positions. Compare a line without an entry date and one that is a reversal with a funds code:</p>
+  <pre>:61:261215D35,00NCHGNONREF
+:61:2612151215RCR35,00NCHGNONREF//CH26349000789</pre>
+
+  <h3>Transaction type codes</h3>
+  <p>The first letter tells where the entry comes from: <code>S</code> followed by three digits names the SWIFT message that caused it (<code>S103</code> for an MT103), <code>N</code> marks other payments and transfers, and <code>F</code> marks an entry that the statement is the first to tell you about. The three characters after <code>N</code> or <code>F</code> say what kind of entry it is:</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">TRF</td><td>Transfer</td><td class="mono">CHG</td><td>Charges and other expenses</td></tr>
+        <tr><td class="mono">DDT</td><td>Direct debit</td><td class="mono">COM</td><td>Commission</td></tr>
+        <tr><td class="mono">STO</td><td>Standing order</td><td class="mono">INT</td><td>Interest</td></tr>
+        <tr><td class="mono">CHK</td><td>Cheque</td><td class="mono">FEX</td><td>Foreign exchange</td></tr>
+        <tr><td class="mono">RTI</td><td>Returned item</td><td class="mono">MSC</td><td>Miscellaneous</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Field 86: where banks differ</h2>
+  <p>The standard says only that <code>:86:</code> is free text. In practice it carries the most useful information, the name of the other party and the purpose of the payment, and each bank or country has its own layout for it. Three you are likely to meet:</p>
+  <h3>Plain text</h3>
+  <pre>:86:MUSTER GMBH INVOICE 2026-1187</pre>
+  <h3>Numbered sub-fields, common with German banks</h3>
+  <pre>:86:166?00GUTSCHRIFT?20EREF+INV-2026-1187?21SVWZ+INVOICE 2026-1187
+?30EXMPDEF0?31DE89370400440532013000?32MUSTER GMBH</pre>
+  <p>The first three digits are a business transaction code. After that, <code>?00</code> is the booking text, <code>?20</code> to <code>?29</code> hold the purpose (with markers such as <code>EREF+</code> for the end-to-end reference and <code>SVWZ+</code> for the remittance text), <code>?30</code> and <code>?31</code> the other party’s bank and account, <code>?32</code> and <code>?33</code> its name.</p>
+  <h3>Code words between slashes, common with Dutch banks</h3>
+  <pre>:86:/TRTP/SEPA OVERBOEKING/IBAN/DE89370400440532013000/BIC/EXMPDEF0
+/NAME/MUSTER GMBH/REMI/INVOICE 2026-1187/EREF/INV-2026-1187</pre>
+  <p>The <a href="{{root}}mt940-to-csv/">converter</a> on this site does not try to guess the layout: it puts the whole text of field 86, joined into one line, into the Description column, so nothing is lost whichever layout your bank uses.</p>
+
+  <h2>MT940, MT942 and MT950</h2>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">Message</th><th scope="col">What it is</th><th scope="col">How it differs</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">MT940</td><td>Customer statement, end of day</td><td>The format described on this page.</td></tr>
+        <tr><td class="mono nowrap">MT942</td><td>Interim transaction report, during the day</td><td>Has no opening and closing balances. It carries the entries booked since the last report and can give their number and total.</td></tr>
+        <tr><td class="mono nowrap">MT950</td><td>Statement between financial institutions</td><td>The same balances and statement lines, but no <code>:86:</code> fields.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The ISO 20022 successor of the MT940 is the camt.053; <a href="{{root}}guides/camt053-vs-mt940/">camt.053 vs MT940</a> compares the two.</p>
+
+  <aside class="cta">
+    <p><strong>Rather not read it by hand?</strong> Paste a statement and get every field named, or all entries as a table for Excel.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}mt940-to-csv/">Convert MT940 to CSV</a> <a class="btn big" href="{{root}}swift-mt-parser/">Explain a message</a></div>
+  </aside>
