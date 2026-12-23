@@ -297,7 +297,7 @@ export function maskSwitch() {
     input.hidden = hide;
     note.hidden = !on;
     const text = hide
-      ? `The text you pasted is hidden (${n} character${n === 1 ? '' : 's'}). Use Clear to paste another message, or untick “Mask card data” to see and edit this one.`
+      ? `Your text is hidden (${n} character${n === 1 ? '' : 's'}). Use Clear to paste another message, or untick “Mask card data” to see and edit this one.`
       : 'Masking is on. Paste a whole message or load a sample: the box takes no typing while it is masked. To type or edit, untick “Mask card data” first.';
     // Written only when it changes, so that a screen reader does not read it again on every run.
     if (on && note.textContent !== text) note.textContent = text;
@@ -305,8 +305,13 @@ export function maskSwitch() {
     if (hide && focused) box.focus({ preventScroll: true });
     return on;
   };
+  // A masked box takes text that arrives in one piece and refuses text typed a character at a time.
+  // A paste from the clipboard row of a phone keyboard is not announced as a paste: it arrives as
+  // ordinary inserted text, all of it at once, so more than one character at a time is let in.
   input.addEventListener('beforeinput', (event) => {
-    if (box.checked && event.inputType.startsWith('insert') && !/Paste|Drop/.test(event.inputType)) event.preventDefault();
+    if (!box.checked || !event.inputType.startsWith('insert')) return;
+    const whole = /Paste|Drop/.test(event.inputType) || (event.inputType === 'insertText' && (event.data ?? '').length > 1);
+    if (!whole) event.preventDefault();
   });
   box.addEventListener('change', sync);
   input.addEventListener('input', sync);
