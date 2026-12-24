@@ -124,7 +124,7 @@
       <thead><tr><th scope="col">Bit</th><th scope="col">Hex</th><th scope="col">Meaning</th><th scope="col">The terminal sets it when</th></tr></thead>
       <tbody>
         <tr><td>8</td><td>80</td><td>Default TDOL used</td><td>The card carries no TDOL (<code>97</code>) and the terminal used its own default list to compute the TC Hash Value. A terminal that has no default list assumes an empty one and does not set the bit.</td></tr>
-        <tr><td>7</td><td>40</td><td>Issuer authentication failed</td><td>The card answered the EXTERNAL AUTHENTICATE command with a status other than <code>9000</code>.</td></tr>
+        <tr><td>7</td><td>40</td><td>Issuer authentication failed</td><td>The card answered the EXTERNAL AUTHENTICATE command with a status other than <code>9000</code>. Status <code>6985</code> is the one exception: it should never come back from the first command, and if it does, the terminal either ends the transaction or sets this bit and goes on.</td></tr>
         <tr><td>6</td><td>20</td><td>Script processing failed before final GENERATE AC</td><td>An issuer script in template <code>71</code> could not be processed. The cause can be a format error that the terminal found before it sent any command to the card, or a command that the card refused.</td></tr>
         <tr><td>5</td><td>10</td><td>Script processing failed after final GENERATE AC</td><td>The same for an issuer script in template <code>72</code>.</td></tr>
         <tr class="rfu"><td>4</td><td>08</td><td>Reserved for the EMV Contactless Specifications</td><td>Never on a contact chip. For contactless, see <a href="#kernel-2">Kernel 2</a> below.</td></tr>
@@ -213,7 +213,7 @@ IAC – Online   DC 40 04 F8 00</pre>
   <p>Tag <code>95</code> often travels in field 55 of an ISO 8583 message, but the layout of that field depends on the network, so check the message specification first. And a condition that the terminal reported cannot by itself tell you why an issuer declined a payment.</p>
 
   <h2 id="next">What to check next</h2>
-  <p>Start with the Transaction Status Information (<code>9B</code>), which says which steps were performed, and the CVM Results (<code>9F34</code>), which name the last cardholder verification method that was performed, if any, with an outcome that can be “unknown”. Compare the Application Interchange Profile (<code>82</code>) with the Terminal Capabilities (<code>9F33</code>). Read the Issuer Application Data (<code>9F10</code>) with the specification of the card’s own application, because its layout is not the same for every card.</p>
+  <p>Start with the Transaction Status Information (<code>9B</code>), which says which steps were performed, and the <a href="{{root}}guides/emv-tag-9f34-cvm-results/">CVM Results</a> (<code>9F34</code>), which name the last cardholder verification method that was performed, if any, with an outcome that can be “unknown”. Compare the Application Interchange Profile (<code>82</code>) with the Terminal Capabilities (<code>9F33</code>). Read the Issuer Application Data (<code>9F10</code>) with the specification of the card’s own application, because its layout is not the same for every card.</p>
   <p>The first column of the table is what the TVR shows, the second is a guess at the reason, and the third is how to test the guess.</p>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="From a TVR bit to the next check">
     <table class="stack">
@@ -234,7 +234,7 @@ IAC – Online   DC 40 04 F8 00</pre>
   <h2>Sources and scope</h2>
   <p>This guide was written against these editions, all published by EMVCo:</p>
   <ul>
-    <li><a href="https://www.emvco.com/specifications/book-3-application-specification-2/">EMV Book 3, version 4.4</a> (October 2022): the revision log, sections 7.5, 9.2, 9.3 and 10.1 to 10.10, Annex C5 with Table 46, and Annex E.</li>
+    <li><a href="https://www.emvco.com/specifications/book-3-application-specification-2/">EMV Book 3, version 4.4</a> (October 2022): the revision log, sections 7.5, 9.2, 9.3 and 10.1 to 10.10, Annex C5 with Table 46, Annex E, and Annex F with Table 55.</li>
     <li><a href="https://www.emvco.com/specifications/book-3-application-specification/">EMV Book 3, version 4.3</a> (November 2011): Annex C5, Table 42, for the bits that version 4.4 added.</li>
     <li><a href="https://www.emvco.com/specifications/book-4-cardholder-attendant-and-acquirer-interface-requirements-2/">EMV Book 4, version 4.4</a>: section 6.3.2 on XDA, section 6.3.4 on cardholder verification and the CVM Results, and section 6.4 on which terminals support which functions.</li>
     <li><a href="https://www.emvco.com/specifications/book-c-2-kernel-2-specification/">EMV Contactless Book C-2, Kernel 2, version 2.10</a> (March 2021): Annex A.1.170, section 7.8, and step S456 for the floor limit.</li>

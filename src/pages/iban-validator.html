@@ -7,7 +7,7 @@
       <button type="button" class="btn quiet" id="clear">Clear</button>
     </div>
   </div>
-  <textarea id="input" class="short" rows="4" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="GE29 NB00 0000 0101 9049 17"></textarea>
+  <textarea id="input" class="short" rows="4" spellcheck="false" autocomplete="off" autocapitalize="characters" placeholder="NL91 ABNA 0417 1643 00"></textarea>
   <p class="hint">Spaces and lower-case letters are fine. Separate several IBANs with line breaks, commas or semicolons.</p>
 </div>
 <div class="panel output" id="output" aria-live="polite"></div>
@@ -23,7 +23,7 @@
   <p>When only the check digits are wrong, the result shows the digits that the rest of the number would require. That usually means one character was mistyped.</p>
 
   <h2>How an IBAN is built</h2>
-  <p>An IBAN has three parts: a two-letter country code, two check digits, and the BBAN, the domestic account number, which normally starts with the bank code. In <code>GE29 NB00 0000 0101 9049 17</code>, <code>GE</code> is Georgia, <code>29</code> are the check digits and <code>NB0000000101904917</code> is the BBAN: two letters for the bank followed by sixteen digits for the account.</p>
+  <p>An IBAN has three parts: a two-letter country code, two check digits, and the BBAN, the domestic account number, which normally starts with the bank code. In <code>NL91 ABNA 0417 1643 00</code>, <code>NL</code> is the Netherlands, <code>91</code> are the check digits and <code>ABNA0417164300</code> is the BBAN: four letters for the bank followed by ten digits for the account.</p>
   <p>On paper an IBAN is written in groups of four characters. In files and messages it is written without spaces.</p>
 
   <h2>IBAN formats by country</h2>

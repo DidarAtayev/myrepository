@@ -7,7 +7,7 @@
       <button type="button" class="btn quiet" id="clear">Clear</button>
     </div>
   </div>
-  <textarea id="input" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the statement here, or drop a file onto this box.&#10;&#10;:20:STMT-20261216&#10;:25:GE29NB0000000101904917&#10;:28C:00245/001&#10;:60F:C261214EUR25000,00&#10;:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123&#10;:86:MUSTER GMBH INVOICE 2026-1187&#10;:62F:C261216EUR37500,00"></textarea>
+  <textarea id="input" rows="10" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the statement here, or drop a file onto this box.&#10;&#10;:20:STMT-20261216&#10;:25:NL91ABNA0417164300&#10;:28C:00245/001&#10;:60F:C261214EUR25000,00&#10;:61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123&#10;:86:MUSTER GMBH INVOICE 2026-1187&#10;:62F:C261216EUR37500,00"></textarea>
   <div class="options">
     <label>Column separator
       <select id="delimiter">
@@ -42,7 +42,7 @@
       <thead><tr><th scope="col">Tag</th><th scope="col">Meaning</th><th scope="col">Example</th></tr></thead>
       <tbody>
         <tr><td><span class="tagchip">:20:</span></td><td>Transaction reference of the statement</td><td class="mono">STMT-20261216</td></tr>
-        <tr><td><span class="tagchip">:25:</span></td><td>Account identification</td><td class="mono">GE29NB0000000101904917</td></tr>
+        <tr><td><span class="tagchip">:25:</span></td><td>Account identification</td><td class="mono">NL91ABNA0417164300</td></tr>
         <tr><td><span class="tagchip">:28C:</span></td><td>Statement number and page</td><td class="mono">00245/001</td></tr>
         <tr><td><span class="tagchip">:60F:</span></td><td>Opening balance: credit or debit mark, date, currency, amount</td><td class="mono">C261214EUR25000,00</td></tr>
         <tr><td><span class="tagchip">:61:</span></td><td>Statement line: value date, entry date, debit or credit, amount, type, references</td><td class="mono">2612151215D35,00NCHGNONREF</td></tr>

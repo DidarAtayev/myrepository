@@ -11,7 +11,7 @@ test('parses MT103 blocks and headers', () => {
   assert.equal(mt.title, 'Single Customer Credit Transfer');
   assert.deepEqual(mt.blocks.map((b) => b.id), [1, 2, 3, 4, 5]);
   const b1 = Object.fromEntries(mt.blocks[0].rows);
-  assert.equal(b1['Sender BIC'], 'EXMPGE20');
+  assert.equal(b1['Sender BIC'], 'EXMPNL20');
   const b2 = Object.fromEntries(mt.blocks[1].rows);
   assert.equal(b2['Receiver BIC'], 'EXMPDEF0');
   assert.equal(b2['Priority'], 'Normal');
@@ -27,16 +27,16 @@ test('names and decodes MT103 fields', () => {
     ['Currency', 'EUR'],
     ['Amount', '12500.00'],
   ]);
-  assert.deepEqual(field(mt, '50K').decoded[0], ['Account', 'GE29NB0000000101904917']);
+  assert.deepEqual(field(mt, '50K').decoded[0], ['Account', 'NL91ABNA0417164300']);
   assert.equal(field(mt, '59').decoded[1][1], 'MUSTER GMBH\nHAUPTSTRASSE 1\n60311 FRANKFURT AM MAIN');
   assert.match(field(mt, '71A').decoded[0][1], /shared/);
   assert.equal(field(mt, '57A').decoded[0][1], 'EXMPDEF0');
 });
 
 test('parses an output header and a bare field list', () => {
-  const out = parseMt('{1:F01EXMPDEF0AXXX0000000000}{2:O1031200261215EXMPGE20AXXX00000000002612151201N}{4:\n:20:X\n-}');
+  const out = parseMt('{1:F01EXMPDEF0AXXX0000000000}{2:O1031200261215EXMPNL20AXXX00000000002612151201N}{4:\n:20:X\n-}');
   assert.equal(out.direction, 'O');
-  assert.equal(Object.fromEntries(out.blocks[1].rows)['Sender BIC'], 'EXMPGE20');
+  assert.equal(Object.fromEntries(out.blocks[1].rows)['Sender BIC'], 'EXMPNL20');
   const bare = parseMt(':20:REF1\n:23B:CRED\n:32A:261215USD100,\n:59:/123\nNAME\n:71A:OUR');
   assert.equal(bare.mt, '103');
   assert.equal(bare.guessed, true);
@@ -65,7 +65,7 @@ test('extracts an MT940 statement and checks that it balances', () => {
   assert.deepEqual(warnings, []);
   assert.equal(statements.length, 1);
   const st = statements[0];
-  assert.equal(st.account, 'GE29NB0000000101904917');
+  assert.equal(st.account, 'NL91ABNA0417164300');
   assert.equal(st.currency, 'EUR');
   assert.equal(st.opening.amount, '25000.00');
   assert.equal(st.closing.amount, '35945.25');
@@ -140,7 +140,7 @@ test('keeps statements apart that follow each other without a separator', () => 
   assert.deepEqual(r.statements.map((s) => s.balanced), [true, true]);
   assert.deepEqual([r.warnings, r.problems], [[], []]);
   // The same holds inside one SWIFT envelope, and when the second statement has no :20: line.
-  assert.equal(parseStatements(`{1:F01BANKGE22AXXX0000000000}{2:I940BANKGE22XXXXN}{4:\n${one}\n${two}\n-}`).statements.length, 2);
+  assert.equal(parseStatements(`{1:F01BANKNL22AXXX0000000000}{2:I940BANKNL22XXXXN}{4:\n${one}\n${two}\n-}`).statements.length, 2);
   const bare = parseStatements(`${one}\n${two.replace(':20:REF2\n', '')}`);
   assert.deepEqual(bare.statements.map((s) => [s.account, s.balanced]), [['ACCOUNT-ONE', true], ['ACCOUNT-TWO', true]]);
   // An MT942 report has no balances: its next :20: still starts the next report.
@@ -195,7 +195,7 @@ test('marks an impossible date in a decoded field', () => {
 
 // One statement as bare fields and one inside a FIN message: a file put together by hand.
 const BARE_ONE = ':20:FIRST001\n:25:TESTACCOUNT1\n:28C:00101/001\n:60F:C261214EUR100,00\n:61:2612151215D10,00NTRFREF01\n:86:FIRST ACCOUNT\n:62F:C261215EUR90,00';
-const FIN_TWO = '{1:F01EXMPGE20AXXX0000000000}{2:I940EXMPDEF0XXXXN}{4:\n:20:SECOND002\n:25:TESTACCOUNT2\n:28C:00202/001\n:60F:C261214EUR200,00\n:61:2612151215C20,00NTRFREF02\n:86:SECOND ACCOUNT\n:62F:C261215EUR220,00\n-}';
+const FIN_TWO = '{1:F01EXMPNL20AXXX0000000000}{2:I940EXMPDEF0XXXXN}{4:\n:20:SECOND002\n:25:TESTACCOUNT2\n:28C:00202/001\n:60F:C261214EUR200,00\n:61:2612151215C20,00NTRFREF02\n:86:SECOND ACCOUNT\n:62F:C261215EUR220,00\n-}';
 
 test('keeps every statement of a file that mixes bare fields and FIN messages', () => {
   for (const [text, order] of [

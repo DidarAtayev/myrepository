@@ -4,7 +4,7 @@ import { computeCheckDigits, listIbanCountries, validateIban } from '../src/js/l
 
 test('accepts published example IBANs, with or without spaces', () => {
   for (const iban of [
-    'GE29 NB00 0000 0101 9049 17',
+    'NL91 ABNA 0417 1643 00',
     'DE89370400440532013000',
     'gb82 west 1234 5698 7654 32',
     'FR1420041010050500013M02606',
@@ -17,11 +17,11 @@ test('accepts published example IBANs, with or without spaces', () => {
 });
 
 test('reports country, check digits and BBAN', () => {
-  const r = validateIban('GE29NB0000000101904917');
-  assert.equal(r.country.name, 'Georgia');
-  assert.equal(r.checkDigits, '29');
-  assert.equal(r.bban, 'NB0000000101904917');
-  assert.equal(r.formatted, 'GE29 NB00 0000 0101 9049 17');
+  const r = validateIban('NL91ABNA0417164300');
+  assert.equal(r.country.name, 'Netherlands');
+  assert.equal(r.checkDigits, '91');
+  assert.equal(r.bban, 'ABNA0417164300');
+  assert.equal(r.formatted, 'NL91 ABNA 0417 1643 00');
 });
 
 test('explains a mistyped digit with the expected check digits', () => {
@@ -40,7 +40,7 @@ test('rejects wrong length, unknown country and wrong character class', () => {
 
 test('check-digit calculation matches the registry examples', () => {
   assert.equal(computeCheckDigits('GB', 'WEST12345698765432'), '82');
-  assert.equal(computeCheckDigits('GE', 'NB0000000101904917'), '29');
+  assert.equal(computeCheckDigits('NL', 'ABNA0417164300'), '91');
 });
 
 test('country table is complete and consistent', () => {

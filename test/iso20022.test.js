@@ -35,8 +35,8 @@ test('extracts a camt.053 statement', () => {
   assert.equal(message.family, 'camt.053');
   assert.deepEqual(warnings, []);
   const st = statements[0];
-  assert.equal(st.account, 'GE29NB0000000101904917');
-  assert.equal(st.owner, 'Example Trading LLC');
+  assert.equal(st.account, 'NL91ABNA0417164300');
+  assert.equal(st.owner, 'Example Trading B.V.');
   assert.deepEqual(st.balances.map((b) => [b.type, b.amount]), [['OPBD', '25000.00'], ['CLBD', '35945.25']]);
   assert.equal(st.entries.length, 4);
   const rows = camtRows(statements);
@@ -78,7 +78,7 @@ test('summarises a pacs.008 credit transfer', () => {
   const facts = Object.fromEntries(tx.rows);
   assert.equal(facts['Amount'], '12500.00 EUR');
   assert.equal(facts['UETR'], 'c8b66b47-2bd9-48fe-be90-93c2096f27d2');
-  assert.equal(facts['Debtor'], 'Example Trading LLC – Tbilisi, GE');
+  assert.equal(facts['Debtor'], 'Example Trading B.V. – Amsterdam, NL');
   assert.equal(facts['Creditor account'], 'DE89370400440532013000');
   assert.equal(facts['Creditor agent'], 'EXMPDEF0');
   assert.match(facts['Charges'], /SHAR – shared/);

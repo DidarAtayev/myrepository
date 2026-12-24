@@ -2,16 +2,16 @@
 // All parties, accounts and references are fictional; BICs ending in 0 are test-and-training codes,
 // the IBANs are the published registry examples and the card number is a well-known test PAN.
 
-export const MT103 = `{1:F01EXMPGE20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{3:{108:MT103 001}{121:c8b66b47-2bd9-48fe-be90-93c2096f27d2}}{4:
+export const MT103 = `{1:F01EXMPNL20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{3:{108:MT103 001}{121:c8b66b47-2bd9-48fe-be90-93c2096f27d2}}{4:
 :20:PAY-2026-000123
 :23B:CRED
 :32A:261215EUR12500,00
 :33B:EUR12500,00
-:50K:/GE29NB0000000101904917
-EXAMPLE TRADING LLC
-12 RUSTAVELI AVENUE
-TBILISI, GEORGIA
-:52A:EXMPGE20
+:50K:/NL91ABNA0417164300
+EXAMPLE TRADING B.V.
+VOORBEELDSTRAAT 12
+AMSTERDAM, NETHERLANDS
+:52A:EXMPNL20
 :57A:EXMPDEF0
 :59:/DE89370400440532013000
 MUSTER GMBH
@@ -21,9 +21,9 @@ HAUPTSTRASSE 1
 :71A:SHA
 -}{5:{CHK:123456789ABC}}`;
 
-export const MT940 = `{1:F01EXMPGE20AXXX0000000000}{2:I940EXMPDEF0XXXXN}{4:
+export const MT940 = `{1:F01EXMPNL20AXXX0000000000}{2:I940EXMPDEF0XXXXN}{4:
 :20:STMT-20261216
-:25:GE29NB0000000101904917
+:25:NL91ABNA0417164300
 :28C:00245/001
 :60F:C261214EUR25000,00
 :61:2612151215C12500,00NTRFINV-2026-1187//FT26349000123
@@ -44,16 +44,16 @@ export const CAMT053 = `<?xml version="1.0" encoding="UTF-8"?>
   <BkToCstmrStmt>
     <GrpHdr>
       <MsgId>STMT-20261216-0001</MsgId>
-      <CreDtTm>2026-12-16T18:05:00+04:00</CreDtTm>
+      <CreDtTm>2026-12-16T18:05:00+01:00</CreDtTm>
     </GrpHdr>
     <Stmt>
       <Id>245</Id>
       <ElctrncSeqNb>245</ElctrncSeqNb>
-      <CreDtTm>2026-12-16T18:05:00+04:00</CreDtTm>
+      <CreDtTm>2026-12-16T18:05:00+01:00</CreDtTm>
       <Acct>
-        <Id><IBAN>GE29NB0000000101904917</IBAN></Id>
+        <Id><IBAN>NL91ABNA0417164300</IBAN></Id>
         <Ccy>EUR</Ccy>
-        <Ownr><Nm>Example Trading LLC</Nm></Ownr>
+        <Ownr><Nm>Example Trading B.V.</Nm></Ownr>
       </Acct>
       <Bal>
         <Tp><CdOrPrtry><Cd>OPBD</Cd></CdOrPrtry></Tp>
@@ -143,7 +143,7 @@ export const PACS008 = `<?xml version="1.0" encoding="UTF-8"?>
   <FIToFICstmrCdtTrf>
     <GrpHdr>
       <MsgId>PAY-2026-000123</MsgId>
-      <CreDtTm>2026-12-15T09:30:00+04:00</CreDtTm>
+      <CreDtTm>2026-12-15T09:30:00+01:00</CreDtTm>
       <NbOfTxs>1</NbOfTxs>
       <SttlmInf><SttlmMtd>INDA</SttlmMtd></SttlmInf>
     </GrpHdr>
@@ -157,19 +157,19 @@ export const PACS008 = `<?xml version="1.0" encoding="UTF-8"?>
       <IntrBkSttlmDt>2026-12-15</IntrBkSttlmDt>
       <InstdAmt Ccy="EUR">12500.00</InstdAmt>
       <ChrgBr>SHAR</ChrgBr>
-      <InstgAgt><FinInstnId><BICFI>EXMPGE20</BICFI></FinInstnId></InstgAgt>
+      <InstgAgt><FinInstnId><BICFI>EXMPNL20</BICFI></FinInstnId></InstgAgt>
       <InstdAgt><FinInstnId><BICFI>EXMPDEF0</BICFI></FinInstnId></InstdAgt>
       <Dbtr>
-        <Nm>Example Trading LLC</Nm>
+        <Nm>Example Trading B.V.</Nm>
         <PstlAdr>
-          <StrtNm>Rustaveli Avenue</StrtNm>
+          <StrtNm>Voorbeeldstraat</StrtNm>
           <BldgNb>12</BldgNb>
-          <TwnNm>Tbilisi</TwnNm>
-          <Ctry>GE</Ctry>
+          <TwnNm>Amsterdam</TwnNm>
+          <Ctry>NL</Ctry>
         </PstlAdr>
       </Dbtr>
-      <DbtrAcct><Id><IBAN>GE29NB0000000101904917</IBAN></Id></DbtrAcct>
-      <DbtrAgt><FinInstnId><BICFI>EXMPGE20</BICFI></FinInstnId></DbtrAgt>
+      <DbtrAcct><Id><IBAN>NL91ABNA0417164300</IBAN></Id></DbtrAcct>
+      <DbtrAgt><FinInstnId><BICFI>EXMPNL20</BICFI></FinInstnId></DbtrAgt>
       <CdtrAgt><FinInstnId><BICFI>EXMPDEF0</BICFI></FinInstnId></CdtrAgt>
       <Cdtr>
         <Nm>Muster GmbH</Nm>
@@ -207,4 +207,4 @@ export const ISO8583_BCD =
 export const ISO8583_EMV =
   '0100723C448108E082001641111111111111110000000000000125001215093000000123133000121529125411005100061234563633343930393030303132335445524D303030314D45524348414E54303030303030314558414D504C452053544F5245202020202020202020204245524C494E2020202020202020204445097801369F26081A2B3C4D5E6F70819F2701809F100706010A03A0A8009F37041F2E3D4C9F3602003C950500000480009A032612159C01009F02060000000125005F2A020978820239009F1A0202769F03060000000000009F3303E0F8C89F34034203009F3501229F1E0831323334353637388407A00000000310109F0902008C9F4104000001235F340101';
 
-export const IBANS = ['GE29 NB00 0000 0101 9049 17', 'DE89 3704 0044 0532 0130 00', 'GB82 WEST 1234 5698 7654 32'];
+export const IBANS = ['NL91 ABNA 0417 1643 00', 'DE89 3704 0044 0532 0130 00', 'GB82 WEST 1234 5698 7654 32'];

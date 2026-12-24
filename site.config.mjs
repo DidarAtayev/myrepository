@@ -323,6 +323,7 @@ export const guides = [
     answers: 'What every tag means, and how to read a :61: line',
     tools: ['mt940-to-csv', 'swift-mt-parser'],
     published: '2026-12-23',
+    updated: '2026-12-24',
   },
   {
     slug: 'mt103-fields-explained',
@@ -334,10 +335,10 @@ export const guides = [
     answers: 'Who pays whom, how much, through which banks, and who bears the charges',
     tools: ['swift-mt-parser', 'iso20022-xml-viewer'],
     published: '2026-12-23',
+    updated: '2026-12-24',
   },
   {
     slug: 'emv-tag-95-tvr',
-    draft: true,
     title: 'EMV tag 95 (TVR) explained, bit by bit',
     lead: 'The Terminal Verification Results are five bytes in which a payment terminal records the checks, choices and exceptions of a chip transaction. Decode your own value, then read what every bit means on a contact chip and in contactless Kernel 2.',
     description:
@@ -347,11 +348,10 @@ export const guides = [
     tools: ['emv-tlv-decoder', 'iso8583-parser'],
     script: 'guide-tvr',
     caveat: 'Card schemes, contactless kernels and processors add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
-    published: '2026-12-23',
+    published: '2026-12-24',
   },
   {
     slug: 'iso8583-mti-explained',
-    draft: true,
     title: 'ISO 8583 MTI explained: 0100, 0110, 0200, 0420, 0800',
     lead: 'The four digits at the start of every ISO 8583 message say which edition it follows, what it is for, whether it asks or reports, and which side began the exchange. Here is how to read them one at a time.',
     description:
@@ -360,11 +360,10 @@ export const guides = [
     answers: 'What the four digits at the start of a card message mean, and which messages belong together',
     tools: ['iso8583-parser'],
     caveat: 'Card networks decide which message types they use and for what, so treat the specification of your network as the last word.',
-    published: '2026-12-23',
+    published: '2026-12-24',
   },
   {
     slug: 'iso8583-response-codes',
-    draft: true,
     title: 'ISO 8583 response codes (field 39) explained',
     lead: 'Field 39 of a response gives the answer to a request: approved, declined with a reason, or not processed. Here are the codes of the 1987 edition in groups, with what each one tells you and what it leaves open.',
     description:
@@ -373,11 +372,10 @@ export const guides = [
     answers: 'What a response code such as 05, 51 or 91 says about a card transaction, and what it does not say',
     tools: ['iso8583-parser'],
     caveat: 'Card networks change some meanings and add codes of their own, so treat the code list of your network as the last word.',
-    published: '2026-12-23',
+    published: '2026-12-24',
   },
   {
     slug: 'iso8583-field-55-emv-data',
-    draft: true,
     title: 'ISO 8583 field 55: the EMV chip data, tag by tag',
     lead: 'Field 55 carries what a chip card and a terminal tell the issuer: the cryptogram, the counters and the terminal’s own checks. Here is how the field is laid out, which tags to expect in a request and in a response, and what goes wrong when you read it.',
     description:
@@ -386,11 +384,10 @@ export const guides = [
     answers: 'Which chip data travels in field 55 of a card message, and how to take it apart',
     tools: ['iso8583-parser', 'emv-tlv-decoder'],
     caveat: 'Card networks decide which tags field 55 carries and how it is coded, so treat the specification of your network as the last word.',
-    published: '2026-12-23',
+    published: '2026-12-24',
   },
   {
     slug: 'emv-tag-9f34-cvm-results',
-    draft: true,
     title: 'EMV tag 9F34 (CVM Results) explained, byte by byte',
     lead: 'The CVM Results are three bytes in which a payment terminal records how the cardholder was verified: the method, the condition under which the card allowed it, and the result. Here is what each byte means and how to read values such as 420300, 1F0302 and 3F0000.',
     description:
@@ -399,7 +396,7 @@ export const guides = [
     answers: 'How the cardholder was verified in a chip transaction, and why “unknown” is a normal result',
     tools: ['emv-tlv-decoder', 'iso8583-parser'],
     caveat: 'Card schemes, contactless kernels and issuers add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
-    published: '2026-12-23',
+    published: '2026-12-24',
   },
 ];
 
@@ -453,6 +450,20 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    release: 6,
+    date: '2026-12-24',
+    title: 'Five guides on card messages and chip data',
+    items: [
+      'New guide: EMV tag 95, the Terminal Verification Results, bit by bit, with a decoder on the page. It covers EMV 4.4 for a contact chip and the differences in contactless Kernel 2.',
+      'New guide: the ISO 8583 message type indicator. What each of the four digits means, which messages belong together, and how 0100, 0110, 0200, 0420 and 0800 are used.',
+      'New guide: ISO 8583 response codes in field 39. The codes of the 1987 edition in groups, where card networks differ, and how field 39 relates to EMV tag 8A.',
+      'New guide: ISO 8583 field 55. Which chip data travels in it, how to take it apart tag by tag, and what goes wrong with its length.',
+      'New guide: EMV tag 9F34, the CVM Results, byte by byte, with the values seen most often and what each one leaves open.',
+      'Every example in these guides is a link that opens it in the ISO 8583 parser or the EMV TLV decoder.',
+      'Samples: the payer in the MT103, MT940, camt.053 and pacs.008 samples is now a made-up company in Amsterdam with the Dutch example IBAN, and the first sample of the IBAN validator is that IBAN. The card samples have a German terminal and merchant, to go with their amount in euro. The guides on MT103 and MT940 show the same data.',
+    ],
+  },
   {
     release: 5,
     date: '2026-12-24',

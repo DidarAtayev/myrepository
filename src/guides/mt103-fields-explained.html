@@ -1,15 +1,15 @@
   <h2>An MT103 from start to finish</h2>
-  <p>MT103 is the “Single Customer Credit Transfer”: one bank telling another to pay one beneficiary on behalf of one customer. In this example, Example Trading LLC in Tbilisi pays 12,500.00 euro to Muster GmbH in Frankfurt for an invoice:</p>
-  <pre class="bleed">{1:F01EXMPGE20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{3:{121:c8b66b47-2bd9-48fe-be90-93c2096f27d2}}{4:
+  <p>MT103 is the “Single Customer Credit Transfer”: one bank telling another to pay one beneficiary on behalf of one customer. In this example, Example Trading B.V. in Amsterdam pays 12,500.00 euro to Muster GmbH in Frankfurt for an invoice:</p>
+  <pre class="bleed">{1:F01EXMPNL20AXXX0000000000}{2:I103EXMPDEF0XXXXN}{3:{121:c8b66b47-2bd9-48fe-be90-93c2096f27d2}}{4:
 :20:PAY-2026-000123
 :23B:CRED
 :32A:261215EUR12500,00
 :33B:EUR12500,00
-:50K:/GE29NB0000000101904917
-EXAMPLE TRADING LLC
-12 RUSTAVELI AVENUE
-TBILISI, GEORGIA
-:52A:EXMPGE20
+:50K:/NL91ABNA0417164300
+EXAMPLE TRADING B.V.
+VOORBEELDSTRAAT 12
+AMSTERDAM, NETHERLANDS
+:52A:EXMPNL20
 :57A:EXMPDEF0
 :59:/DE89370400440532013000
 MUSTER GMBH
@@ -86,7 +86,7 @@ HAUPTSTRASSE 1
     <li><code>:57:</code> the account with institution, the beneficiary’s bank;</li>
     <li><code>:59:</code> the beneficiary customer, who is paid.</li>
   </ol>
-  <p>In the example the chain is short: the sender <code>EXMPGE20</code> is also the payer’s bank, and the receiver <code>EXMPDEF0</code> is also the beneficiary’s bank.</p>
+  <p>In the example the chain is short: the sender <code>EXMPNL20</code> is also the payer’s bank, and the receiver <code>EXMPDEF0</code> is also the beneficiary’s bank.</p>
 
   <h2>The header blocks and the UETR</h2>
   <div class="table-wrap full">

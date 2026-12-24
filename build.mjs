@@ -180,7 +180,7 @@ const SAMPLE = `<section class="sample">
       <a class="btn big" href="camt053-to-csv/">Convert camt.053</a>
     </div>
   </div>
-  <p class="keyline"><span><span>ACCOUNT </span>GE29NB0000000101904917</span><span><span>STATEMENT </span>00245/001</span><span><span>OPENING </span>25 000.00 EUR</span></p>
+  <p class="keyline"><span><span>ACCOUNT </span>NL91ABNA0417164300</span><span><span>STATEMENT </span>00245/001</span><span><span>OPENING </span>25 000.00 EUR</span></p>
   <div class="table-wrap full" tabindex="0" role="region" aria-label="Example statement">
     <table class="entries">
       <thead><tr><th scope="col">Value date</th><th scope="col">Type</th><th scope="col">Reference</th><th scope="col">Description</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
