@@ -67,7 +67,7 @@ const tlvJson = (v) => ({
 });
 
 /** The result of the EMV TLV decoder. views are the top-level data objects from tlvView(). */
-export function tlvReport(views, { bytes, error = null, masked = false, profile = 'any' } = {}) {
+export function tlvReport(views, { bytes, error = null, masked = false, profile = 'any', notes = [] } = {}) {
   return {
     table: {
       columns: [
@@ -86,6 +86,7 @@ export function tlvReport(views, { bytes, error = null, masked = false, profile 
       bytes,
       tvrReadAs: TVR_READINGS[profile],
       ...(error ? { error: `Stopped at byte offset ${error.offset}: ${error.message}` } : {}),
+      ...(notes.length ? { notes } : {}),
       dataObjects: views.map(tlvJson),
     },
   };

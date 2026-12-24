@@ -96,6 +96,15 @@ h1 { font-size: clamp(1.9rem, 1.35rem + 2vw, 2.5rem); line-height: 1.1; font-wei
 h2 { font-size: 1.5rem; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; margin: 44px 0 10px; }
 h3 { font-size: 1.0625rem; font-weight: 600; margin: 24px 0 6px; }
 .lead { font-size: 1.125rem; color: var(--text2); max-width: 60ch; margin: 0 0 32px; }
+/* Under the lead of a tool page: where the data stays. Under the lead of a guide: the way to its tool. */
+.local { max-width: 60ch; margin: -20px 0 32px; font-size: 0.9375rem; color: var(--text2); }
+.local strong { color: var(--ink); font-weight: 600; }
+.guide-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin: -14px 0 32px; }
+.guide-tools span { color: var(--muted); font-size: 0.875rem; }
+/* The way to report a wrong result is shown once there is a result. */
+#output:empty + .report { display: none; }
+.report { max-width: 72ch; }
+.elsewhere:empty { display: none; }
 .crumbs { font-size: 0.875rem; color: var(--muted); padding-top: 28px; margin-bottom: 16px; }
 .crumbs a { color: var(--muted); }
 main.wrap > h1:first-child { padding-top: 48px; }
@@ -201,6 +210,13 @@ textarea[hidden], .mask-note[hidden] { display: none; }
 .notice.mask-note { color: var(--ink); background: var(--accent-soft); border-color: var(--accent); }
 /* The reminder about an uncertain encoding, next to the export buttons. */
 .encoding-review .btn { display: block; margin-top: 8px; min-height: 44px; }
+/* An offer to read a message that starts further in the pasted text: the sentence, then its button. */
+.notice.offers { overflow-wrap: anywhere; }
+.notice.offers p { margin: 0 0 12px; }
+.notice.offers p:last-child { margin-bottom: 0; }
+.notice.offers .btn { display: block; margin-top: 8px; min-height: 44px; }
+/* The way back to the whole text stands on a line of its own, as tall as any other button. */
+.hint.part .btn { display: block; margin: 4px 0 0 -8px; }
 @media (max-width: 640px) {
   .reading label { max-width: 100%; }
   .reading select { font-size: 1rem; min-height: 44px; min-width: 0; }

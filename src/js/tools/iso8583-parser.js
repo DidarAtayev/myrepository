@@ -1,10 +1,11 @@
 import { cardNumbers } from '../lib/card-mask.js';
-import { parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { locateIso8583, parseIso8583, PRESETS } from '../lib/iso8583.js';
 import { iso8583Report, iso8583View, TVR_READINGS } from '../lib/report.js';
 import { flattenTlv } from '../lib/tlv.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_EMV } from '../samples.js';
+import { dumpHint, inputWords, offersNotice, partHint } from './locate-view.js';
 import { tlvTree } from './tlv-view.js';
-import { $, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
+import { $, elsewhere, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
 
 const presetSelect = $('#preset');
 for (const [key, preset] of Object.entries(PRESETS)) presetSelect.append(h('option', { value: key }, preset.label));
@@ -31,22 +32,56 @@ function fieldRow(f) {
 
 const masking = maskSwitch();
 
+// The part of the pasted text that is read, once the visitor has taken an offer to read a message
+// that starts further in: { text, from, to, mode }. It holds for that text only.
+let part = null;
+let rerun = () => {};
+
 function run(text) {
   const masked = masking();
   if (text.trim() === '') return show();
+  if (part && part.text !== text) part = null;
+  const chosen = { preset: presetSelect.value, inputMode: $('#mode').value };
+
+  // A text that is not one message may still hold one: after the start of a log line, or after a
+  // header. Such a place is offered, never taken: the result below stays that of the whole text.
+  const offers = () =>
+    part
+      ? null
+      : offersNotice(locateIso8583(text, chosen), {
+          masked,
+          onTake(offer) {
+            // In a dump the bytes before the message are skipped as a header; elsewhere the text is cut.
+            part = offer.skip > 0 ? null : { text, from: offer.from, to: offer.to, mode: offer.mode };
+            $('#header').value = String(offer.skip);
+            rerun();
+            (offer.skip > 0 ? $('#header') : $('#output .part button'))?.focus({ preventScroll: true });
+          },
+        });
+  const back = () =>
+    part
+      ? partHint(part, text, {
+          masked,
+          onReset() {
+            part = null;
+            rerun();
+          },
+        })
+      : null;
+
   let r;
   try {
-    r = parseIso8583(text, {
-      preset: presetSelect.value,
-      inputMode: $('#mode').value,
+    r = parseIso8583(part ? text.slice(part.from, part.to) : text, {
+      preset: chosen.preset,
+      inputMode: part ? part.mode : chosen.inputMode,
       header: Math.max(0, Number($('#header').value) || 0),
     });
   } catch (e) {
-    return show(notice('error', e.message));
+    return show(notice('error', e.message), offers(), elsewhere(text, 'iso8583-parser'), back());
   }
 
   const hide = masked ? { pans: cardNumbers({ fields: r.fields, nodes: r.fields.flatMap((f) => (f.tlv ? flattenTlv(f.tlv.nodes) : [])) }) } : null;
-  const how = `${PRESETS[r.preset].label}; input read as ${r.inputMode === 'hex' ? 'a hex dump' : 'plain text'}`;
+  const how = `${PRESETS[r.preset].label}; ${inputWords(r, part)}`;
   const profile = profileSelect.value;
   const views = iso8583View(r, { hide, profile });
   const report = iso8583Report(r, views, { encoding: how, masked, profile });
@@ -57,6 +92,8 @@ function run(text) {
     !r.error && r.trailing > 0
       ? notice('warn', `${r.trailing} byte${r.trailing === 1 ? '' : 's'} left over after the last field. The encoding may be wrong, or the message carries a trailer.`)
       : null,
+    r.error || r.trailing > 0 ? offers() : null,
+    r.error && !part ? elsewhere(text, 'iso8583-parser') : null,
     // What a saved file holds is what the page shows: masked when the page is, and named for it.
     r.fields.length ? exportBar(report, `iso8583-message${masked ? '-masked' : ''}${r.error ? '-incomplete' : ''}`) : null,
     r.bitmapHex
@@ -68,7 +105,10 @@ function run(text) {
         ])
       : null,
     r.mtiInfo ? h('p', { class: 'hint' }, r.mtiInfo) : null,
-    h('p', { class: 'hint' }, `${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${how}.`),
+    // The line under it says which part of the text was read; a saved file says it in one line with the encoding.
+    h('p', { class: 'hint' }, `${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${PRESETS[r.preset].label}; ${inputWords(r)}.`),
+    dumpHint(r),
+    back(),
     r.headerHex ? h('p', { class: 'hint' }, `Skipped header: ${r.headerHex}`) : null,
     hide && r.fields.length ? h('p', { class: 'hint' }, MASKED_NOTE) : null,
     r.fields.length
@@ -86,4 +126,4 @@ function run(text) {
   );
 }
 
-wireInput({ samples: { ascii: ISO8583_ASCII, bcd: ISO8583_BCD, emv: ISO8583_EMV }, run });
+rerun = wireInput({ samples: { ascii: ISO8583_ASCII, bcd: ISO8583_BCD, emv: ISO8583_EMV }, run }).trigger;

@@ -51,6 +51,15 @@
   </ul>
   <p>The parser tries each combination and keeps the one that reads the whole message cleanly. If your network’s layout is different, choose the encoding yourself and compare where the parse stops.</p>
 
+  <h2>A message taken from a log or a network capture</h2>
+  <p>A message rarely arrives alone. In a log it stands after a time and a few words; on the wire it follows a length or a transport header; a capture tool prints it with an address at the start of every line.</p>
+  <ul>
+    <li><strong>A dump with addresses.</strong> Output of <code>hexdump -C</code>, <code>xxd</code> or a packet analyser is read as it is. The address column and the text column are left out, and the page says so. A text is taken for such a dump only when every address is the count of the bytes before it.</li>
+    <li><strong>A log line, or several.</strong> If the text does not read as a message from its first character, the parser looks for a place from which a whole message reads to the end of its line. It shows that place, what stands before it, and a button. Nothing is cut until you press it, and one more press reads the whole text again.</li>
+    <li><strong>A length or a transport header.</strong> The bytes before the message are named with it. When two of them, or four digits, give exactly the length of the message, the parser says that as well.</li>
+  </ul>
+  <p>A place is offered only when the message read from there is complete: a message type the standard defines, at least three fields, digits where digits belong, real dates and times, and no byte left over. A message that breaks off is not offered; for that one, set “Header bytes to skip” yourself.</p>
+
   <h2>Fields you will look at most</h2>
   <div class="table-wrap">
     <table>

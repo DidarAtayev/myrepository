@@ -2,8 +2,9 @@
 // them itself; the rules are those of wireInput() in ui.js. What is pasted here is never put into
 // the address of the page: a link can only name one of the built-in samples.
 import { compareIso8583, compareReport, compareSummary, resultWord, selectRows } from '../lib/iso8583-compare.js';
-import { parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { locateIso8583, parseIso8583, PRESETS } from '../lib/iso8583.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_PAIR_EMV, ISO8583_RESPONSES } from '../samples.js';
+import { inputWords, offersNotice, partHint } from './locate-view.js';
 import { $, copyText, debounce, download, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats } from './ui.js';
 
 const SIDES = ['a', 'b'];
@@ -47,7 +48,10 @@ for (const side of SIDES) {
 const masking = maskSwitch(boxes);
 
 const settings = (side) => ({ preset: $(`#preset-${side}`).value, inputMode: $(`#mode-${side}`).value, header: Math.max(0, Number($(`#header-${side}`).value) || 0) });
-const howRead = (r) => `${PRESETS[r.preset].label}; input read as ${r.inputMode === 'hex' ? 'a hex dump' : 'plain text'}`;
+// The part of each pasted text that is read, once the visitor has taken an offer to read a message
+// that starts further in: { text, from, to, mode } or null. It holds for that text only.
+const parts = [null, null];
+const howRead = (r, i) => `${PRESETS[r.preset].label}; ${inputWords(r, parts[i])}`;
 
 const ROW_CLASS = { same: 'same', differs: 'differs', onlyA: 'only', onlyB: 'only', unread: 'unread' };
 const GAP = { absent: 'not in this message', unread: 'not read' };
@@ -113,12 +117,46 @@ function run() {
   const empty = texts.findIndex((t) => t.trim() === '');
   if (empty >= 0) return show(h('p', { class: 'hint' }, `Message ${'AB'[empty]} is empty. Paste the second message, and the two are set side by side.`));
 
+  // A text that is not one message may still hold one, after the start of a log line or after a
+  // header. Such a place is offered for that box, and read only when the visitor takes the offer.
+  const offers = (i) =>
+    parts[i]
+      ? null
+      : offersNotice(locateIso8583(texts[i], settings(SIDES[i])), {
+          masked,
+          who: `Message ${'AB'[i]}`,
+          onTake(offer) {
+            // In a dump the bytes before the message are skipped as a header; elsewhere the text is cut.
+            parts[i] = offer.skip > 0 ? null : { text: texts[i], from: offer.from, to: offer.to, mode: offer.mode };
+            $(`#header-${SIDES[i]}`).value = String(offer.skip);
+            if (offer.skip > 0) $(`#reading-${SIDES[i]}`).open = true;
+            sampleSettings = false;
+            trigger();
+            (offer.skip > 0 ? $(`#header-${SIDES[i]}`) : $(`#output .part-${SIDES[i]} button`))?.focus({ preventScroll: true });
+          },
+        });
+  const back = (i) => {
+    if (!parts[i]) return null;
+    const line = partHint(parts[i], texts[i], {
+      masked,
+      who: `message ${'AB'[i]}`,
+      onReset() {
+        parts[i] = null;
+        trigger();
+      },
+    });
+    line.classList.add(`part-${SIDES[i]}`);
+    return line;
+  };
+
   const parsed = [];
   for (const [i, text] of texts.entries()) {
+    if (parts[i] && parts[i].text !== text) parts[i] = null;
     try {
-      parsed.push(parseIso8583(text, settings(SIDES[i])));
+      const part = parts[i];
+      parsed.push(parseIso8583(part ? text.slice(part.from, part.to) : text, { ...settings(SIDES[i]), ...(part ? { inputMode: part.mode } : {}) }));
     } catch (e) {
-      return show(notice('error', `Message ${'AB'[i]}: ${e.message}`));
+      return show(notice('error', `Message ${'AB'[i]}: ${e.message}`), offers(i), back(i));
     }
   }
   const [a, b] = parsed;
@@ -126,11 +164,13 @@ function run() {
   if (unread >= 0) {
     return show(
       notice('error', `Message ${'AB'[unread]} could not be read: ${parsed[unread].error ?? 'no field was found.'} Set its encoding under “How message ${'AB'[unread]} is read”, or use the ISO 8583 parser to look at this message alone.`),
+      offers(unread),
+      back(unread),
     );
   }
 
   const result = compareIso8583(a, b, { mask: masked });
-  const sides = { a: { result: a, how: howRead(a) }, b: { result: b, how: howRead(b) } };
+  const sides = { a: { result: a, how: howRead(a, 0) }, b: { result: b, how: howRead(b, 1) } };
   const { partial } = result;
   // One selection for the table on the page, the copied table and both files.
   const onlyOther = $('#show').value === 'differences';
@@ -142,6 +182,7 @@ function run() {
   show(
     parsed.map((r, i) => (r.error ? notice('error', `Message ${'AB'[i]}: ${r.error}`) : null)),
     result.notices.filter((n) => n.kind === 'warn').map((n) => notice('warn', n.text)),
+    parsed.map((r, i) => (r.error || r.trailing > 0 ? offers(i) : null)),
     parsed.map((r, i) =>
       !result.complete['AB'[i]] && r.autoDetected
         ? h('p', { class: 'hint' }, `The encoding of message ${'AB'[i]} was detected, and that can go wrong for a message that is not whole. If you know it, set it under “How message ${'AB'[i]} is read”.`)
@@ -160,7 +201,8 @@ function run() {
       ...(result.counts.unread > 0 ? [['Not read', result.counts.unread]] : []),
     ]),
     h('p', { class: 'hint' }, 'The figures count data fields. The message type and the data objects inside field 55 are rows of the table, and are not counted.'),
-    parsed.map((r, i) => h('p', { class: 'hint' }, `Message ${'AB'[i]}: ${r.mtiInfo ? `${r.mtiInfo}. ` : ''}${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${howRead(r)}.`)),
+    parsed.map((r, i) => h('p', { class: 'hint' }, `Message ${'AB'[i]}: ${r.mtiInfo ? `${r.mtiInfo}. ` : ''}${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${PRESETS[r.preset].label}; ${inputWords(r)}.`)),
+    parsed.map((r, i) => back(i)),
     result.notices.filter((n) => n.kind === 'info').map((n) => h('p', { class: 'hint' }, n.text)),
     masked ? h('p', { class: 'hint' }, `${MASKED_NOTE} The values are compared as they are, before they are masked.`) : null,
     h('h3', null, 'Key fields'),
@@ -258,6 +300,7 @@ $('#example').addEventListener('change', (event) => {
 $('#swap').addEventListener('click', () => {
   [boxes[0].value, boxes[1].value] = [boxes[1].value, boxes[0].value];
   // The way a message is read belongs to the message and moves with it.
+  parts.reverse();
   const [ra, rb] = SIDES.map((side) => ({ ...settings(side), open: $(`#reading-${side}`).open }));
   setReading('a', { preset: rb.preset, mode: rb.inputMode, header: rb.header }, rb.open);
   setReading('b', { preset: ra.preset, mode: ra.inputMode, header: ra.header }, ra.open);

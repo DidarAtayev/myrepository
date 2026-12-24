@@ -1,7 +1,7 @@
 import { mtReport } from '../lib/report.js';
 import { parseMt, splitMessages } from '../lib/swift-mt.js';
 import { MT103, MT940 } from '../samples.js';
-import { exportBar, h, kvTable, notice, show, wireInput } from './ui.js';
+import { elsewhere, exportBar, h, kvTable, notice, show, wireInput } from './ui.js';
 
 function headerBlocks(mt, pick) {
   return mt.blocks
@@ -58,9 +58,14 @@ function run(text) {
     // The name of an opened file goes into the names of the files saved from it.
     const base = (input.dataset.filename ?? 'swift-mt').replace(/\.[^.]+$/, '');
     const report = mtReport(messages);
-    show(report.table.rows.length ? exportBar(report, `${base}-fields`) : null, messages.map((mt, i) => renderMessage(mt, i, messages.length)));
+    show(
+      report.table.rows.length ? exportBar(report, `${base}-fields`) : null,
+      messages.map((mt, i) => renderMessage(mt, i, messages.length)),
+      // Not one field was found: the text may be meant for another tool.
+      messages.every((mt) => mt.fields.length === 0) ? elsewhere(text, 'swift-mt-parser') : null,
+    );
   } catch (e) {
-    show(notice('error', e.message));
+    show(notice('error', e.message), elsewhere(text, 'swift-mt-parser'));
   }
 }
 

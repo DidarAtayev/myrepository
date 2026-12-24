@@ -1,6 +1,6 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
-import { toCsv } from '../lib/csv.js';
+import { separatorsFor, toCsv } from '../lib/csv.js';
 import { groupDigits } from '../lib/money.js';
 import { decodeText, ENCODINGS, readingOf } from '../lib/text.js';
 
@@ -32,6 +32,26 @@ export function debounce(fn, ms = 200) {
 
 export function notice(kind, text) {
   return h('p', { class: `notice ${kind}`, role: kind === 'error' ? 'alert' : null }, text);
+}
+
+/**
+ * A place in the result for a pointer to another tool of the site, for a text that the tool `here`
+ * could not read. It stays empty unless the text itself says what it is (lib/detect.js, which is
+ * fetched only now: a page that reads its input never needs it). The text is not carried over to the
+ * other tool: a link holds no data.
+ */
+export function elsewhere(text, here) {
+  const slot = h('div', { class: 'elsewhere' });
+  import('../lib/detect.js')
+    .then(({ otherTool }) => {
+      const other = otherTool(text, here);
+      // A newer result may have replaced the one this slot belongs to.
+      if (!other || !slot.isConnected) return;
+      const links = other.tools.map(({ slug, name }, i) => [i > 0 ? ' or the ' : '', h('a', { href: `../${slug}/` }, name)]);
+      slot.append(h('p', { class: 'notice ok' }, h('strong', null, `This text is ${other.what}.`), ' This tool does not read it. Open the ', links, ' and paste it there.'));
+    })
+    .catch(() => {});
+  return slot;
 }
 
 /** Two-column table of [label, value] rows. */
@@ -118,8 +138,9 @@ export async function copyText(text, button) {
 }
 
 const SEPARATORS = [[',', 'Comma (English Excel)'], [';', 'Semicolon (European Excel)'], ['\t', 'Tab']];
-// The separator chosen for one file is offered again for the next result on the page.
-let separatorChoice = ',';
+// The separator chosen for one file is offered again for the next result on the page. The first
+// one offered is that of the language of the browser.
+let separatorChoice = null;
 
 /**
  * The buttons that take a result away: copy it as a table, or save it as JSON or as CSV.
@@ -130,6 +151,7 @@ let separatorChoice = ',';
  */
 export function exportBar(report, name, { title = 'Result' } = {}) {
   const { columns, rows } = report.table;
+  separatorChoice ??= separatorsFor(navigator.languages?.[0] ?? navigator.language ?? 'en').delimiter;
   const separator = h(
     'select',
     { class: 'separator', 'aria-label': 'Column separator of the CSV file' },

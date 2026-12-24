@@ -1,6 +1,6 @@
 // Shared page logic for the statement converters (MT940 and camt.053).
-import { toCsv } from '../lib/csv.js';
-import { $, copyText, dataTable, download, encodingDoubt, figure, h, notice, show, stats, wireInput } from './ui.js';
+import { separatorsFor, toCsv } from '../lib/csv.js';
+import { $, copyText, dataTable, download, elsewhere, encodingDoubt, figure, h, notice, show, stats, wireInput } from './ui.js';
 
 const PREVIEW_ROWS = 500;
 
@@ -67,9 +67,25 @@ function verdict(check, currency, mismatchHint, unchecked) {
  * columns: [{ key, label, numeric?, class?, role?, fold? }]. A column marked `fold` is left out of
  * the table on the page when it has the same value on every row; the CSV always has every column.
  */
-export function setupStatementTool({ samples, convert, columns, defaultName, mismatchHint, toolName }) {
+export function setupStatementTool({ samples, convert, columns, defaultName, mismatchHint, toolName, slug }) {
   const csvOf = (rows) =>
     toCsv(columns, rows, { delimiter: $('#delimiter').value, decimal: $('#decimal').value });
+
+  // The separators start from the language of the browser, and a line says so: the choice stays the
+  // visitor's, and the line goes when they have made it.
+  const language = navigator.languages?.[0] ?? navigator.language ?? 'en';
+  const fit = separatorsFor(language);
+  if (fit.delimiter !== $('#delimiter').value || fit.decimal !== $('#decimal').value) {
+    $('#delimiter').value = fit.delimiter;
+    $('#decimal').value = fit.decimal;
+    const note = h(
+      'p',
+      { class: 'hint', id: 'separator-note' },
+      `Set for the language of your browser (${language}): ${fit.delimiter === ';' ? 'semicolon' : 'comma'} between the columns, decimal ${fit.decimal === ',' ? 'comma' : 'dot'}. Change them if your Excel is set differently.`,
+    );
+    $('#decimal').closest('.options').after(note);
+    for (const id of ['#delimiter', '#decimal']) $(id).addEventListener('change', () => note.remove());
+  }
 
   const { input } = wireInput({
     samples,
@@ -79,7 +95,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
       try {
         result = convert(text);
       } catch (e) {
-        return show(notice('error', e.message));
+        return show(notice('error', e.message), elsewhere(text, slug));
       }
       const { summaries, rows, warnings, problems = [], leftOut = 0 } = result;
       // The buttons say so themselves when entries are missing: the file may be opened long after this page is closed.
@@ -97,7 +113,13 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         },
         `Download ${what} (${rows.length} row${rows.length === 1 ? '' : 's'})`,
       );
-      const copyButton = h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(csvOf(rows), e.currentTarget) }, `Copy ${what}`);
+      // Tabs between the cells: a paste into a spreadsheet fills one cell for each value, whatever
+      // the separator of the file is. The decimal mark is the chosen one.
+      const copyButton = h(
+        'button',
+        { type: 'button', class: 'btn', onclick: (e) => copyText(toCsv(columns, rows, { delimiter: '\t', decimal: $('#decimal').value }), e.currentTarget) },
+        leftOut > 0 ? 'Copy incomplete table' : 'Copy as a table',
+      );
       // The same rows as JSON, under the names of the columns. Amounts keep the dot as their decimal mark.
       const jsonOf = () =>
         JSON.stringify(
@@ -132,6 +154,8 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
           : null,
         notices('error', problems),
         notices('warn', warnings),
+        // No statement came out of the text: it may be meant for another tool.
+        summaries.length === 0 ? elsewhere(text, slug) : null,
         rows.length === 0 && leftOut === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
         rows.length ? encodingReview() : null,
         // The download comes first, so it is on screen as soon as the file has been read.

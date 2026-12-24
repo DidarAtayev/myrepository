@@ -56,7 +56,7 @@ export const tools = [
     name: 'MT940 to CSV converter',
     title: 'MT940 to CSV / Excel converter – free, runs in your browser',
     h1: 'MT940 to CSV converter',
-    lead: 'Turn an MT940 bank statement into a table you can open in Excel. The file is read on your device and is never uploaded.',
+    lead: 'Turn an MT940 bank statement into a table you can open in Excel, with a check that the balances add up.',
     description:
       'Convert MT940, MT942 and MT950 bank statements to CSV for Excel. Works in the browser: the statement never leaves your computer. Checks that the statement balances.',
     blurb: 'MT940, MT942 and MT950 statements to a spreadsheet, with a balance check.',
@@ -96,7 +96,7 @@ export const tools = [
     name: 'camt.053 to CSV converter',
     title: 'camt.053 to CSV / Excel converter – free, runs in your browser',
     h1: 'camt.053 to CSV converter',
-    lead: 'Turn an ISO 20022 account statement (camt.053, camt.052 or camt.054 XML) into a table for Excel. The file stays on your device.',
+    lead: 'Turn an ISO 20022 account statement (camt.053, camt.052 or camt.054 XML) into a table for Excel, with a check that the balances add up.',
     description:
       'Convert camt.053, camt.052 and camt.054 XML bank statements to CSV for Excel. Counterparty, IBAN, references and remittance text in separate columns. Nothing is uploaded.',
     blurb: 'ISO 20022 XML statements (camt.052, camt.053, camt.054) to a spreadsheet.',
@@ -262,7 +262,7 @@ export const tools = [
     faqs: [
       [
         'My message does not parse. What should I check?',
-        'ISO 8583 defines the fields but not how they are put on the wire, so every network has its own dialect. Try the other encodings, and remove any transport header first: a two-byte length prefix or a five-byte TPDU can be skipped with the “Header bytes to skip” setting. The parser shows the fields it managed to read and where it stopped.',
+        'ISO 8583 defines the fields but not how they are put on the wire, so every network has its own dialect. Try the other encodings, and look at what stands before the message: a two-byte length prefix, a five-byte TPDU or the start of a log line. When a whole message reads from a later place, the parser shows that place and reads from there at the press of a button; otherwise set “Header bytes to skip” yourself. The parser shows the fields it managed to read and where it stopped.',
       ],
       [
         'Which version of the standard is used?',
@@ -495,6 +495,19 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    release: 8,
+    date: '2026-12-24',
+    title: 'Messages straight from a log, and shorter ways through the site',
+    items: [
+      'ISO 8583 parser and message compare: a hex dump with an address column, as hexdump, xxd or a packet analyser prints it, is read as it is, without the addresses and the text column.',
+      'ISO 8583 parser and message compare: when the text is a log line, or the message follows a length or a transport header, the place where a complete message starts is shown and is read at the press of a button. Nothing is offered for a message that is not complete.',
+      'Every tool: when a text belongs to another tool of the site, for example an MT103 pasted into the statement converter, the page names that tool and links to it.',
+      'MT940 and camt.053 converters: the column separator and the decimal mark start from the language of your browser, and a line says so. The copy button now copies a table that a spreadsheet pastes into columns.',
+      'EMV TLV decoder: data that ends with the status word 90 00 gets a note that says what those two bytes may be. Dumps with an address column are read here too.',
+      'Every tool page says above its input box that the data stays in your browser, and under a result how to tell us that it is wrong. Every guide starts with a button to its tool.',
+    ],
+  },
   {
     release: 7,
     date: '2026-12-24',

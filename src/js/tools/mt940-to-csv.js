@@ -21,6 +21,7 @@ setupStatementTool({
   columns,
   defaultName: 'statement',
   toolName: 'MT940 to CSV converter',
+  slug: 'mt940-to-csv',
   mismatchHint: 'A statement line may be missing or unreadable, or the file was cut off. Compare the :61: lines and the closing balance in :62F: with the bank’s original.',
   convert(text) {
     const { statements, warnings, problems, leftOut } = parseStatements(text);

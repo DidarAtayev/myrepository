@@ -1,5 +1,5 @@
 // ISO 8583:1987 message parser with configurable wire encodings.
-import { bytesToAscii, bytesToEbcdic, bytesToHex, cleanHex, hexToBytes, textToBytes } from './hex.js';
+import { bytesToAscii, bytesToEbcdic, bytesToHex, cleanHex, hexToBytes, readHexDump, textToBytes } from './hex.js';
 import { countryName, currencyName } from './codes.js';
 import { isMonthDay, isTime } from './dates.js';
 import { parseTlv } from './tlv.js';
@@ -425,6 +425,8 @@ function score(result) {
  * Parses a pasted message.
  * `inputMode`: 'hex' (hex dump of the bytes), 'text' (the message itself, as characters), or 'auto'.
  * `preset`: a key of PRESETS, or 'auto' to try every preset and keep the best fit.
+ * A hex dump with an address column is read without its addresses and its text column, and the
+ * result then has `dump`: { lines, textColumn }. readHexDump() in hex.js says when a text is one.
  */
 export function parseIso8583(input, { preset = 'auto', inputMode = 'auto', header = 0 } = {}) {
   const candidates = [];
@@ -432,14 +434,17 @@ export function parseIso8583(input, { preset = 'auto', inputMode = 'auto', heade
   const trimmed = String(input).trim();
   if (trimmed.length === 0) throw new Error('Input is empty.');
 
-  if (inputMode !== 'text') {
+  const dump = inputMode === 'text' ? null : readHexDump(trimmed);
+  if (dump) {
+    sources.push({ mode: 'hex', bytes: dump.bytes, dump: { lines: dump.lines, textColumn: dump.textColumn } });
+  } else if (inputMode !== 'text') {
     try {
       sources.push({ mode: 'hex', bytes: hexToBytes(cleanHex(trimmed)) });
     } catch (e) {
       if (inputMode === 'hex') throw e;
     }
   }
-  if (inputMode !== 'hex') {
+  if (inputMode !== 'hex' && !dump) {
     try {
       sources.push({ mode: 'text', bytes: textToBytes(trimmed) });
     } catch (e) {
@@ -457,6 +462,7 @@ export function parseIso8583(input, { preset = 'auto', inputMode = 'auto', heade
       result.preset = key;
       result.inputMode = source.mode;
       result.byteLength = source.bytes.length;
+      if (source.dump) result.dump = source.dump;
       candidates.push(result);
     }
   }
@@ -464,4 +470,228 @@ export function parseIso8583(input, { preset = 'auto', inputMode = 'auto', heade
   const best = candidates[0];
   best.autoDetected = preset === 'auto' || inputMode === 'auto';
   return best;
+}
+
+// ---- A message that does not start at the first character of the text ---------------------------
+
+// The search below is for a message that leaves nothing open, so it asks for more than the parser does.
+const DEFINED_MTI = /^[012][1-8][0-7][0-5]$/;
+// No message is shorter than a type and a bitmap with something behind them.
+const SMALLEST = 12;
+// How far the search goes: places in one line or one run of hex digits, lines, places in all, offers.
+const FARTHEST = 4096;
+const MOST_LINES = 5000;
+const MOST_PLACES = 200000;
+const MOST_OFFERS = 3;
+// What may stand between the end of a message and the end of its line in a log.
+const CLOSERS = /^["'\])}>|;,.\s]*$/;
+
+/** True for a reading with a message type the standard defines, at least three fields, and values that fit their fields. */
+function sound(result) {
+  return (
+    !result.error &&
+    DEFINED_MTI.test(result.mti ?? '') &&
+    result.fields.length >= 3 &&
+    looksSane(result) &&
+    !result.fields.some((f) => /not a real date|not a time of day/.test(f.note ?? ''))
+  );
+}
+
+/** True for a result of parseIso8583() that is a whole message by the strict measure of the search: sound, and read to its last byte. */
+export function isWholeMessage(result) {
+  return sound(result) && result.trailing === 0;
+}
+
+/** The four digits of a message type at `at` under one way of writing them, or '' when the bytes end first. */
+function mtiAt(bytes, at, how) {
+  const size = how === 'bcd' ? 2 : 4;
+  if (at + size > bytes.length) return '';
+  return how === 'bcd' ? bytesToHex(bytes.subarray(at, at + 2)) : chars(bytes.subarray(at, at + 4), how);
+}
+
+/** The number of bytes of a sound message that starts at `at`, under any of the presets; 0 when there is none. */
+function messageAt(bytes, at, keys) {
+  for (const key of keys) {
+    const enc = PRESETS[key];
+    if (!DEFINED_MTI.test(mtiAt(bytes, at, enc.mti))) continue;
+    const result = parseWithEncoding(bytes.subarray(at), enc);
+    if (sound(result)) return bytes.length - at - result.trailing;
+  }
+  return 0;
+}
+
+/**
+ * The runs of hex digits in a text: [{ digits, at }], where at[i] is the place of digit i in the text.
+ * Spaces, line breaks and the usual separators do not end a run, and "0x" before a byte is passed over.
+ */
+function hexRuns(text) {
+  const runs = [];
+  let run = null;
+  const isHex = (c) => c !== undefined && /[0-9A-Fa-f]/.test(c);
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === '0' && (text[i + 1] === 'x' || text[i + 1] === 'X') && isHex(text[i + 2]) && !isHex(text[i - 1])) {
+      i++;
+    } else if (isHex(c)) {
+      run ??= { digits: '', at: [] };
+      run.digits += c;
+      run.at.push(i);
+    } else if (!/[\s:,\-_]/.test(c)) {
+      if (run) runs.push(run);
+      run = null;
+    }
+  }
+  if (run) runs.push(run);
+  return runs;
+}
+
+/** What the bytes just before a message say about its length, when they say it exactly; otherwise ''. */
+function lengthNote(before, length, mode) {
+  const n = before.length;
+  const digits = n >= 4 ? bytesToAscii(before.subarray(n - 4)) : '';
+  if (/^\d{4}$/.test(digits) && Number(digits) === length) {
+    return mode === 'text' ? `The four characters before it, ${digits}, give its length.` : `The four bytes before it are the digits ${digits}: its length in bytes.`;
+  }
+  if (mode === 'text') return '';
+  const word = (i) => before[i] * 256 + before[i + 1];
+  if (n >= 2 && word(n - 2) === length) return `The two bytes before it, ${bytesToHex(before.subarray(n - 2))}, give its length: ${length} bytes.`;
+  if (n > 2 && word(0) === n - 2 + length) return `The first two bytes, ${bytesToHex(before.subarray(0, 2))}, give the length of what follows them: ${n - 2 + length} bytes.`;
+  return '';
+}
+
+/**
+ * Looks for a complete message that does not start at the first character of a pasted text: after
+ * the start of a log line, after a length or a transport header, or in one line of several.
+ *
+ * Returns { offers, more }. An offer is { from, to, mode, skip, mti, fields, bytes, encoding, line,
+ * column, before, after, lengthNote }: parseIso8583(input.slice(from, to), { preset, inputMode: mode,
+ * header: skip }) reads that message whole. `line` and `column` count from 1, and `line` is 0 for a
+ * text of one line. `before` and `after` are what stands around the message on its line; for a dump
+ * with addresses, `before` is the hex of the bytes that are skipped. `more` says that there were more
+ * places than the offers hold.
+ *
+ * Nothing is offered on a likeness. A place is offered only when a message read from there has a
+ * type the standard defines, at least three fields, digits in its numeric fields, real dates and
+ * times, and ends where the text, its line or its run of hex digits ends. The caller shows the
+ * offers; it is the visitor who takes one.
+ */
+export function locateIso8583(input, { preset = 'auto', inputMode = 'auto' } = {}) {
+  const whole = String(input);
+  const lead = whole.length - whole.trimStart().length;
+  const text = whole.trim();
+  const keys = preset === 'auto' ? Object.keys(PRESETS) : [preset];
+  if (keys.some((key) => !PRESETS[key])) throw new Error(`Unknown encoding preset "${preset}".`);
+  const places = [];
+  let looked = 0;
+
+  const dump = inputMode === 'text' ? null : readHexDump(text);
+  if (dump) {
+    // The lines of a dump are not cut: the bytes before the message are skipped as a header.
+    for (let skip = 1; skip <= 64 && skip + SMALLEST <= dump.bytes.length; skip++) {
+      if (messageAt(dump.bytes, skip, keys) === dump.bytes.length - skip) {
+        places.push({ from: lead, to: lead + text.length, mode: 'hex', skip, lead: dump.bytes.subarray(0, skip) });
+      }
+    }
+  }
+
+  if (!dump && inputMode !== 'text') {
+    for (const run of hexRuns(text)) {
+      const count = run.digits.length;
+      if (count < SMALLEST * 2) continue;
+      // A message may start at any digit, so the run is set out as bytes from its first and from its second digit.
+      const sets = [0, 1].map((odd) => hexToBytes(run.digits.slice(odd, count - ((count - odd) % 2))));
+      for (let p = 0; p + SMALLEST * 2 <= count && p <= FARTHEST && looked < MOST_PLACES; p++, looked++) {
+        const size = messageAt(sets[p % 2], p >> 1, keys);
+        if (size === 0) continue;
+        const end = p + size * 2;
+        // The message ends where the run ends, or where a line of it ends.
+        const atEnd = end === count || (end < count && /\n/.test(text.slice(run.at[end - 1] + 1, run.at[end])));
+        if (!atEnd) continue;
+        const lineStart = text.lastIndexOf('\n', run.at[p]) + 1;
+        const first = run.at.findIndex((at) => at >= lineStart);
+        places.push({
+          from: lead + run.at[p],
+          to: lead + run.at[end - 1] + 1,
+          mode: 'hex',
+          skip: 0,
+          // The bytes before it on its line, when they are whole bytes.
+          lead: (p - first) % 2 === 0 ? hexToBytes(run.digits.slice(first, p) || '00').subarray(first === p ? 1 : 0) : new Uint8Array(0),
+        });
+      }
+    }
+  }
+
+  if (!dump && inputMode !== 'hex') {
+    const textKeys = keys.filter((key) => PRESETS[key].mti === 'ascii');
+    // A character outside the single-byte range cannot be part of a message, and is no digit either.
+    const bytes = Uint8Array.from(text, (c) => (c.charCodeAt(0) > 255 ? 0 : c.charCodeAt(0)));
+    let lineStart = 0;
+    for (let line = 0; line < MOST_LINES && lineStart < text.length && textKeys.length > 0; line++) {
+      let lineEnd = text.indexOf('\n', lineStart);
+      if (lineEnd < 0) lineEnd = text.length;
+      for (let k = lineStart; k + SMALLEST <= lineEnd && k - lineStart <= FARTHEST && looked < MOST_PLACES; k++, looked++) {
+        const size = messageAt(bytes, k, textKeys);
+        if (size === 0) continue;
+        const end = k + size;
+        let endOfLine = text.indexOf('\n', end);
+        if (endOfLine < 0) endOfLine = text.length;
+        if (!CLOSERS.test(text.slice(end, endOfLine))) continue;
+        places.push({ from: lead + k, to: lead + end, mode: 'text', skip: 0, lead: bytes.subarray(lineStart, k) });
+      }
+      lineStart = lineEnd + 1;
+    }
+  }
+
+  // The earliest start first, and of two that start together the longer. A place inside one that is
+  // kept is dropped: the longer message accounts for more of the text.
+  places.sort((a, b) => a.from - b.from || b.to - a.to || a.skip - b.skip);
+  const offers = [];
+  let more = false;
+  const lines = text.split('\n').length;
+  const digitsOf = (piece) => {
+    try {
+      return cleanHex(piece);
+    } catch {
+      return null;
+    }
+  };
+  const allDigits = digitsOf(text);
+  for (const place of places) {
+    // The whole text is not a place in it: that is what the parser reads without being asked.
+    if (place.skip === 0 && place.from === lead && place.to === lead + text.length) continue;
+    if (place.skip === 0 && place.mode === 'hex' && allDigits !== null && digitsOf(whole.slice(place.from, place.to)) === allDigits) continue;
+    if (offers.some((o) => o.skip === 0 && place.skip === 0 && place.from >= o.from && place.to <= o.to)) continue;
+    // The offer is what the parser itself makes of that part, read the way the visitor will read it.
+    let result;
+    try {
+      result = parseIso8583(whole.slice(place.from, place.to), { preset, inputMode: place.mode, header: place.skip });
+    } catch {
+      continue;
+    }
+    if (!sound(result) || result.trailing > 0) continue;
+    if (offers.length === MOST_OFFERS) {
+      more = true;
+      break;
+    }
+    const lineStart = whole.lastIndexOf('\n', place.from - 1) + 1;
+    let lineEnd = whole.indexOf('\n', place.to);
+    if (lineEnd < 0) lineEnd = whole.length;
+    const bytes = result.byteLength - place.skip;
+    offers.push({
+      from: place.from,
+      to: place.to,
+      mode: place.mode,
+      skip: place.skip,
+      mti: result.mti,
+      fields: result.fields.length,
+      bytes,
+      encoding: PRESETS[result.preset].label,
+      line: lines > 1 && !dump ? whole.slice(0, place.from).split('\n').length - whole.slice(0, lead).split('\n').length + 1 : 0,
+      column: place.from - lineStart + 1,
+      before: dump ? bytesToHex(place.lead) : whole.slice(lineStart, place.from).trim(),
+      after: dump ? '' : whole.slice(place.to, lineEnd).trim(),
+      lengthNote: lengthNote(place.lead, bytes, place.mode),
+    });
+  }
+  return { offers, more };
 }

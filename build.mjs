@@ -261,6 +261,19 @@ ${guideTable(guides, '', { head: true })}
   });
 }
 
+// The empty panel that a tool fills with its result. The line after it is shown once it holds one.
+const OUTPUT_PANEL = '<div class="panel output" id="output" aria-live="polite"></div>';
+
+/** Puts the way to report a wrong result under the result panel of a tool page. The address itself stands on the contact page only. */
+function withReportLine(html, tool) {
+  if (html.split(OUTPUT_PANEL).length !== 2) throw new Error(`Tool page ${tool.slug} must have exactly one result panel: ${OUTPUT_PANEL}`);
+  return html.replace(
+    OUTPUT_PANEL,
+    `${OUTPUT_PANEL}
+<p class="hint report">Is something in this result wrong or missing? <a href="../contact/">Tell us</a> what you expected to see. Please describe it with invented data, not with real card or account data.</p>`,
+  );
+}
+
 async function toolPage(tool) {
   const fragment = await readFile(new URL(`pages/${tool.slug}.html`, SRC), 'utf8');
   const related = tools.filter((t) => t.slug !== tool.slug && t.group === tool.group);
@@ -270,7 +283,8 @@ async function toolPage(tool) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="../">All tools</a> <span aria-hidden="true">/</span> <span>${esc(tool.name)}</span></nav>
 <h1>${esc(tool.h1)}</h1>
 <p class="lead">${esc(tool.lead)}</p>
-${fill(fragment, '../')}
+<p class="local"><strong>Runs in your browser.</strong> What you paste or open here is read on your device and is not uploaded. <a href="../privacy/">How this works</a></p>
+${withReportLine(fill(fragment, '../'), tool)}
 <section class="faq">
   <h2>Questions and answers</h2>
 ${tool.faqs.map(([q, a]) => `  <details>\n    <summary>${esc(q)}</summary>\n    <p>${esc(a)}</p>\n  </details>`).join('\n')}
@@ -330,7 +344,11 @@ async function guidePage(guide) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="${root}">All tools</a> <span aria-hidden="true">/</span> <a href="../">Guides</a> <span aria-hidden="true">/</span> <span>${esc(guide.title)}</span></nav>
 <h1>${esc(guide.title)}</h1>
 <p class="lead">${esc(guide.lead)}</p>
-${guide.draft ? '<p class="notice warn">Draft. This page is not published.</p>\n' : ''}<article class="prose guide">
+${guide.draft ? '<p class="notice warn">Draft. This page is not published.</p>\n' : ''}<p class="guide-tools">${guideTools
+    .slice(0, 2)
+    .map((tool, i) => `<a class="btn${i === 0 ? ' primary' : ''}" href="${root}${tool.slug}/">Open the ${esc(tool.name)}</a>`)
+    .join(' ')} <span>Free. Runs in your browser, nothing is uploaded.</span></p>
+<article class="prose guide">
 ${fill(fragment, root)}
   <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. ${esc(guide.caveat ?? 'Banks differ in the details, so treat your own bank’s documentation as the last word.')}</p>
 </article>

@@ -36,3 +36,24 @@ export function toCsv(columns, rows, { delimiter = ',', decimal = '.' } = {}) {
   }
   return lines.join('\r\n') + '\r\n';
 }
+
+// Where numbers are written with a dot and a spreadsheet program still parts its columns with a semicolon.
+const SEMICOLON_WITH_DOT = /-(?:CH|LI)\b/i;
+
+/**
+ * The column separator and the decimal mark that a spreadsheet program is most likely set to where
+ * numbers are written the way `language` writes them (a tag such as "de-DE"): a semicolon and a
+ * decimal comma where the decimal mark is a comma, a comma and a dot elsewhere. This is where the
+ * choice on the page starts. The visitor sees it and can change it: a page cannot read the settings
+ * of the program that will open the file.
+ */
+export function separatorsFor(language) {
+  let decimal = '.';
+  try {
+    const mark = new Intl.NumberFormat(language).formatToParts(1.5).find((part) => part.type === 'decimal')?.value;
+    if (mark === ',') decimal = ',';
+  } catch {
+    // Not a language tag: the separators stay as they are for English.
+  }
+  return { delimiter: decimal === ',' || SEMICOLON_WITH_DOT.test(String(language)) ? ';' : ',', decimal };
+}

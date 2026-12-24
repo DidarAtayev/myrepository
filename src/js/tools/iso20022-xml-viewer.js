@@ -3,7 +3,7 @@ import { creditTransferSummaries, elementName, groupHeaderSummary, identifyMessa
 import { xmlReport } from '../lib/report.js';
 import { parseXml } from '../lib/xml.js';
 import { CAMT053, PACS008 } from '../samples.js';
-import { exportBar, h, kvTable, notice, show, stats, wireInput } from './ui.js';
+import { elsewhere, exportBar, h, kvTable, notice, show, stats, wireInput } from './ui.js';
 
 const MAX_NODES = 4000;
 
@@ -51,7 +51,7 @@ function run(text) {
   try {
     root = parseXml(text);
   } catch (e) {
-    return show(notice('error', e.message));
+    return show(notice('error', e.message), elsewhere(text, 'iso20022-xml-viewer'));
   }
   const message = identifyMessage(root);
   const header = groupHeaderSummary(root);

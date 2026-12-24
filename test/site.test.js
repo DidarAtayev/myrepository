@@ -216,6 +216,39 @@ test('the page on testing says no more than the tests and the publishing steps d
   assert.match(html, /Book C-2 \(Kernel 2\), version 2\.10/);
 });
 
+test('every tool page says where the data stays before its input box, and how to report a wrong result after its result', () => {
+  for (const tool of tools) {
+    const html = readFileSync(join(DIST, tool.slug, 'index.html'), 'utf8');
+    const local = html.indexOf('<p class="local"><strong>Runs in your browser.</strong> What you paste or open here is read on your device and is not uploaded.');
+    const input = html.indexOf('<textarea id="input"');
+    const output = html.indexOf('<div class="panel output" id="output" aria-live="polite"></div>');
+    const report = html.indexOf('<p class="hint report">Is something in this result wrong or missing? <a href="../contact/">Tell us</a>');
+    assert.ok(local > html.indexOf('<p class="lead">') && local < input, `${tool.slug}: the line stands between the lead and the box`);
+    // The line under the result follows the empty panel directly: the stylesheet hides it by that until there is a result.
+    assert.equal(html.slice(output, report).trim(), '<div class="panel output" id="output" aria-live="polite"></div>', tool.slug);
+    assert.equal(html.split('class="hint report"').length, 2, tool.slug);
+    // A lead does not say again what the line under it says.
+    assert.doesNotMatch(tool.lead, /upload|on your device/i, tool.slug);
+  }
+  const css = readFileSync(join(ROOT, 'src', 'assets', 'style.css'), 'utf8');
+  assert.match(css, /#output:empty \+ \.report \{ display: none; \}/);
+});
+
+test('every guide starts with the way to its main tool, before its text', () => {
+  for (const guide of guides) {
+    const html = readFileSync(join(DIST, 'guides', guide.slug, 'index.html'), 'utf8');
+    const main = tools.find((t) => t.slug === guide.tools[0]);
+    const button = html.indexOf(`<p class="guide-tools"><a class="btn primary" href="../../${main.slug}/">Open the ${main.name}</a>`);
+    assert.ok(button > html.indexOf('<p class="lead">') && button < html.indexOf('<article class="prose guide">'), guide.slug);
+    const line = /<p class="guide-tools">(.*?)<\/p>/.exec(html)[1];
+    assert.deepEqual(
+      [...line.matchAll(/href="\.\.\/\.\.\/([a-z0-9-]+)\/"/g)].map((m) => m[1]),
+      guide.tools.slice(0, 2),
+      `${guide.slug}: its first two tools, in the order of its list`,
+    );
+  }
+});
+
 test('the contact address is the one in the configuration, and is given on the contact page only', () => {
   assert.match(site.contact, new RegExp(`^[a-z]+@${new URL('https://payfiletools.com').host.replace('.', '\\.')}$`));
   for (const page of pages) {

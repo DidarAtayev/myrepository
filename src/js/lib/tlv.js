@@ -105,3 +105,15 @@ export function flattenTlv(nodes, out = []) {
   }
   return out;
 }
+
+/**
+ * A note for data that ends with the bytes 90 00, read as tag 90 with no value; otherwise null.
+ * A card's answer copied from a trace ends with its status word, SW1 SW2, and 90 00 is the word for a
+ * command that was carried out. Whether these two bytes are that word cannot be told from the bytes
+ * themselves, so the data object stays in the result and the note names both readings.
+ */
+export function statusWordNote(nodes, error) {
+  const last = nodes.at(-1);
+  if (error || nodes.length < 2 || last.tag !== '90' || last.length !== 0) return null;
+  return 'The data ends with 90 00, which is read here as tag 90 with no value. If you copied a card’s answer together with its status word, these two bytes are that word (SW1 SW2 = 90 00, the command was carried out) and not a data object. Leave them out, and the rest reads the same.';
+}
