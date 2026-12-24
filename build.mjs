@@ -337,6 +337,12 @@ async function guidePage(guide) {
     if (!tool) throw new Error(`Guide ${guide.slug} names an unknown tool: ${slug}`);
     return tool;
   });
+  // The first button of a guide opens a worked sample in one of its tools. The link names a sample
+  // that is built into the tool, and carries no data.
+  const example = guide.example;
+  if (!example || !guide.tools.includes(example.tool) || !/^[a-z0-9]+$/.test(example.sample)) {
+    throw new Error(`Guide ${guide.slug} needs an example: a sample of one of its tools.`);
+  }
   const others = guides.filter((g) => g !== guide);
   // The table lists them in the order of the site's own list of tools.
   const listedTools = [...guideTools].sort((a, b) => tools.indexOf(a) - tools.indexOf(b));
@@ -344,10 +350,7 @@ async function guidePage(guide) {
   const body = `<nav class="crumbs" aria-label="Breadcrumb"><a href="${root}">All tools</a> <span aria-hidden="true">/</span> <a href="../">Guides</a> <span aria-hidden="true">/</span> <span>${esc(guide.title)}</span></nav>
 <h1>${esc(guide.title)}</h1>
 <p class="lead">${esc(guide.lead)}</p>
-${guide.draft ? '<p class="notice warn">Draft. This page is not published.</p>\n' : ''}<p class="guide-tools">${guideTools
-    .slice(0, 2)
-    .map((tool, i) => `<a class="btn${i === 0 ? ' primary' : ''}" href="${root}${tool.slug}/">Open the ${esc(tool.name)}</a>`)
-    .join(' ')} <span>Free. Runs in your browser, nothing is uploaded.</span></p>
+${guide.draft ? '<p class="notice warn">Draft. This page is not published.</p>\n' : ''}<p class="guide-tools"><a class="btn primary" href="${root}${example.tool}/#sample=${example.sample}">${esc(example.label)}</a> <a class="btn" href="${root}${guideTools[0].slug}/">Open the ${esc(guideTools[0].name)}</a> <span>Free. Runs in your browser, nothing is uploaded.</span></p>
 <article class="prose guide">
 ${fill(fragment, root)}
   <p class="sub">Last updated ${longDate(guide.updated ?? guide.published)}. ${esc(guide.caveat ?? 'Banks differ in the details, so treat your own bank’s documentation as the last word.')}</p>

@@ -15,10 +15,15 @@ function placeOf(offer, masked) {
   return offer.line > 0 ? `in line ${offer.line}, at character ${offer.column}` : `at character ${offer.column}`;
 }
 
+// What stands before a packed message, when it is hex digits and nothing else, is so many bytes.
+const hexBytes = (text) => (/^(?:[0-9a-f]{2}\s*)+$/i.test(text) ? text.replace(/\s+/g, '').length / 2 : 0);
+
 function offerText(offer, masked) {
+  const lead = offer.mode === 'hex' && offer.skip === 0 ? hexBytes(offer.before ?? '') : 0;
   return [
-    `A complete message starts ${placeOf(offer, masked)}: type ${offer.mti}, ${offer.fields} fields, ${bytes(offer.bytes)}.`,
-    offer.skip === 0 && offer.before && !masked ? ` Before it stands “${ending(offer.before)}”.` : '',
+    `A complete message starts ${placeOf(offer, masked)}: type ${offer.mti}, ${offer.fields} fields, ${bytes(offer.bytes)}. Encoding: ${offer.encoding}.`,
+    lead > 0 && masked ? ` ${lead === 1 ? 'One byte stands' : `${lead} bytes stand`} before it.` : '',
+    offer.skip === 0 && offer.before && !masked ? ` Before it stand${lead > 1 ? '' : 's'} “${ending(offer.before)}”${lead > 0 ? ` (${bytes(lead)})` : ''}.` : '',
     offer.after && !masked ? ` After it stands “${beginning(offer.after)}”.` : '',
     offer.lengthNote ? ` ${offer.lengthNote}` : '',
   ].join('');

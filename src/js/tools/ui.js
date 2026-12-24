@@ -1,6 +1,6 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
-import { separatorsFor, toCsv } from '../lib/csv.js';
+import { changedByExcel, separatorsFor, toCsv } from '../lib/csv.js';
 import { groupDigits } from '../lib/money.js';
 import { decodeText, ENCODINGS, readingOf } from '../lib/text.js';
 
@@ -149,6 +149,34 @@ let separatorChoice = null;
  * may be opened long after the page is closed. The buttons stand in the result panel, so they are
  * switched off with it while the text in the box is newer than the result.
  */
+const EXCEL_WOULD = {
+  zeros: (v) => `drop the leading zeros of ${v}`,
+  digits: (v) => `keep only the first 15 digits of ${v}`,
+  exponent: (v) => `read ${v} as a number with an exponent`,
+  date: (v) => `turn ${v} into a date`,
+};
+
+/**
+ * A line for a table that holds values Excel would change when it opens the file or takes the paste
+ * by itself, with the way to keep them; null for a table without such values. The file itself is
+ * right, and it is not changed to steer Excel: no value is turned into a formula.
+ */
+export function excelHint(columns, rows) {
+  const changed = changedByExcel(columns, rows);
+  if (changed.length === 0) return null;
+  const names = changed.map((c) => c.label);
+  const listed = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0];
+  // One example for each kind of change: that of the last column that shows it, which is a column
+  // of values more often than a column of numbers of fields.
+  const kinds = [...new Map(changed.map((c) => [c.why, c])).values()].slice(0, 2);
+  return h(
+    'p',
+    { class: 'hint excel' },
+    h('strong', null, 'Before you open this in Excel: '),
+    `set the column${names.length === 1 ? '' : 's'} ${listed} to Text. Otherwise Excel would ${kinds.map((c) => EXCEL_WOULD[c.why](c.example)).join(', and ')}. Format the column as Text before you paste, or import the file with Data → From Text/CSV, press Transform Data and set the column to Text.`,
+  );
+}
+
 export function exportBar(report, name, { title = 'Result' } = {}) {
   const { columns, rows } = report.table;
   separatorChoice ??= separatorsFor(navigator.languages?.[0] ?? navigator.language ?? 'en').delimiter;
@@ -159,7 +187,7 @@ export function exportBar(report, name, { title = 'Result' } = {}) {
   );
   separator.addEventListener('change', () => (separatorChoice = separator.value));
   const count = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
-  return h(
+  const bar = h(
     'div',
     { class: 'panel-head export' },
     h('h2', null, title),
@@ -178,6 +206,7 @@ export function exportBar(report, name, { title = 'Result' } = {}) {
       ),
     ),
   );
+  return [bar, excelHint(columns, rows)];
 }
 
 /**
@@ -199,6 +228,13 @@ let doubt = null;
 export function encodingDoubt() {
   return doubt;
 }
+
+/**
+ * The event at which a setting gives its new value. A box for a number gives it at each key: were
+ * it read when the box is left, the result would be redone under the pointer of a visitor who goes
+ * from the box straight to a button of the result, and that press would be lost.
+ */
+export const settingEvent = (control) => (control.type === 'number' ? 'input' : 'change');
 
 export function wireInput({ samples = {}, run, live = true }) {
   const input = $('#input');
@@ -348,7 +384,7 @@ export function wireInput({ samples = {}, run, live = true }) {
   window.addEventListener('hashchange', fromLink);
   if (live) input.addEventListener('input', debounce(trigger, 250));
   for (const control of document.querySelectorAll('.options select, .options input')) {
-    control.addEventListener('change', trigger);
+    control.addEventListener(settingEvent(control), trigger);
   }
   return { input, trigger };
 }

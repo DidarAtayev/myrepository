@@ -86,6 +86,10 @@
   <p>That is a batch booking: the bank booked many payments as one amount. If the file lists the single transactions with amounts that add up to the booked amount, you get one row for each. If it does not, the entry stays one row and the converter says so. Many banks deliver the breakdown separately, as camt.054.</p>
   <h3>Everything is in one column, or amounts will not add up</h3>
   <p>The separator or the decimal mark does not match your Excel. Download the file again with the other setting.</p>
+  <h3>Long references show as 1.23E+15, or leading zeros disappear</h3>
+  <p>Excel converts anything that looks like a number, and it keeps only 15 digits. An IBAN is safe because it starts with letters; an all-digit account number or reference is not. When a statement holds such values, the converter names the columns under its download buttons. Import the file with <strong>Data → From Text/CSV</strong>, press <strong>Transform Data</strong> and set those columns to Text. In Excel for Microsoft 365 and Excel 2024 you can also switch the conversions off under <strong>File → Options → Data → Automatic Data Conversion</strong>.</p>
+  <h3>The name of the file ends in -balance-mismatch</h3>
+  <p>The balances of at least one statement in the file do not add up: the opening balance plus the entries is not the closing balance. The page shows the difference. The file is named that way so that a colleague who is sent it alone can see that the check failed. The rows are those of the bank’s file; the difference by itself does not say whether an entry is missing or a balance is wrong.</p>
 
   <aside class="cta">
     <p><strong>Have a statement to open?</strong> The converter runs in your browser. The file is not uploaded anywhere.</p>

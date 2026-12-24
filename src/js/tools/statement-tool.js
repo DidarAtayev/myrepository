@@ -1,6 +1,6 @@
 // Shared page logic for the statement converters (MT940 and camt.053).
-import { separatorsFor, toCsv } from '../lib/csv.js';
-import { $, copyText, dataTable, download, elsewhere, encodingDoubt, figure, h, notice, show, stats, wireInput } from './ui.js';
+import { separatorsFor, statementMarks, toCsv } from '../lib/csv.js';
+import { $, copyText, dataTable, download, elsewhere, encodingDoubt, excelHint, figure, h, notice, show, stats, wireInput } from './ui.js';
 
 const PREVIEW_ROWS = 500;
 
@@ -101,6 +101,9 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
       // The buttons say so themselves when entries are missing: the file may be opened long after this page is closed.
       const what = leftOut > 0 ? 'incomplete CSV' : 'CSV';
       const base = (input.dataset.filename ?? defaultName).replace(/\.[^.]+$/, '');
+      // A failed balance check is said in the name of the file as well: the file may be passed on
+      // without this page. The rows and the columns stay what they are.
+      const marks = statementMarks({ leftOut, summaries });
 
       const downloadButton = h(
         'button',
@@ -109,7 +112,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
           class: 'btn primary',
           // The byte-order mark makes Excel read the file as UTF-8.
           // The name of the file says it too, for whoever is sent the file alone.
-          onclick: () => download(`${base}${leftOut > 0 ? '-incomplete' : ''}.csv`, `\uFEFF${csvOf(rows)}`, 'text/csv'),
+          onclick: () => download(`${base}${marks.suffix}.csv`, `\uFEFF${csvOf(rows)}`, 'text/csv'),
         },
         `Download ${what} (${rows.length} row${rows.length === 1 ? '' : 's'})`,
       );
@@ -137,7 +140,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
           null,
           2,
         );
-      const jsonButton = h('button', { type: 'button', class: 'btn', onclick: () => download(`${base}${leftOut > 0 ? '-incomplete' : ''}.json`, `${jsonOf()}\n`, 'application/json') }, leftOut > 0 ? 'Download incomplete JSON' : 'Download JSON');
+      const jsonButton = h('button', { type: 'button', class: 'btn', onclick: () => download(`${base}${marks.suffix}.json`, `${jsonOf()}\n`, 'application/json') }, leftOut > 0 ? 'Download incomplete JSON' : 'Download JSON');
 
       const value = (row, c) => String(row[c.key] ?? '');
       const folded = columns.filter((c) => c.fold && rows.length > 0 && rows.every((row) => value(row, c) === value(rows[0], c)));
@@ -160,6 +163,15 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         rows.length ? encodingReview() : null,
         // The download comes first, so it is on screen as soon as the file has been read.
         rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, jsonButton, downloadButton)) : null,
+        rows.length && marks.mismatch > 0
+          ? h(
+              'p',
+              { class: 'notice warn export-note' },
+              h('strong', null, summaries.length === 1 ? 'The balance check failed.' : `The balance check failed for ${marks.mismatch} of ${summaries.length} statements.`),
+              ` The downloaded file is named ${base}${marks.suffix}.csv, so that whoever receives it can see this. A copied table has no such mark. The rows are those of the file: the difference by itself does not say whether an entry is missing or a balance is wrong.`,
+            )
+          : null,
+        rows.length ? excelHint(columns, rows) : null,
         summaries.map((s) => [
           stats(s.items.map(([label, text, kind]) => [label, kind === 'money' ? figure(text) : text])),
           verdict(s.check, s.currency, mismatchHint, s.unchecked),

@@ -234,17 +234,20 @@ test('every tool page says where the data stays before its input box, and how to
   assert.match(css, /#output:empty \+ \.report \{ display: none; \}/);
 });
 
-test('every guide starts with the way to its main tool, before its text', () => {
+test('every guide starts with a worked sample in one of its tools and the way to its main tool, before its text', () => {
   for (const guide of guides) {
     const html = readFileSync(join(DIST, 'guides', guide.slug, 'index.html'), 'utf8');
     const main = tools.find((t) => t.slug === guide.tools[0]);
-    const button = html.indexOf(`<p class="guide-tools"><a class="btn primary" href="../../${main.slug}/">Open the ${main.name}</a>`);
-    assert.ok(button > html.indexOf('<p class="lead">') && button < html.indexOf('<article class="prose guide">'), guide.slug);
-    const line = /<p class="guide-tools">(.*?)<\/p>/.exec(html)[1];
-    assert.deepEqual(
-      [...line.matchAll(/href="\.\.\/\.\.\/([a-z0-9-]+)\/"/g)].map((m) => m[1]),
-      guide.tools.slice(0, 2),
-      `${guide.slug}: its first two tools, in the order of its list`,
+    const { tool, sample, label } = guide.example;
+    assert.ok(guide.tools.includes(tool), `${guide.slug}: the sample is in one of its tools`);
+    const line = `<p class="guide-tools"><a class="btn primary" href="../../${tool}/#sample=${sample}">${label}</a> <a class="btn" href="../../${main.slug}/">Open the ${main.name}</a> <span>`;
+    const at = html.indexOf(line);
+    assert.ok(at > html.indexOf('<p class="lead">') && at < html.indexOf('<article class="prose guide">'), guide.slug);
+    // The link names a sample that the tool has, and carries nothing else.
+    const page = readFileSync(join(DIST, tool, 'index.html'), 'utf8');
+    assert.ok(
+      page.includes(`data-sample="${sample}"`) || page.includes(`data-pair="${sample}"`) || page.includes(`<option value="${sample}">`),
+      `${guide.slug}: ${tool} has the sample ${sample}`,
     );
   }
 });

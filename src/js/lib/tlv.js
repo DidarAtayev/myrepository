@@ -115,5 +115,5 @@ export function flattenTlv(nodes, out = []) {
 export function statusWordNote(nodes, error) {
   const last = nodes.at(-1);
   if (error || nodes.length < 2 || last.tag !== '90' || last.length !== 0) return null;
-  return 'The data ends with 90 00, which is read here as tag 90 with no value. If you copied a card’s answer together with its status word, these two bytes are that word (SW1 SW2 = 90 00, the command was carried out) and not a data object. Leave them out, and the rest reads the same.';
+  return 'The data ends with 90 00, which is read here as tag 90 with no value. If you copied a card’s answer together with its status word, these two bytes are that word (SW1 SW2 = 90 00: the card carried out the command) and not a data object. Leave them out, and the rest reads the same. The status word says nothing about how the payment ended.';
 }

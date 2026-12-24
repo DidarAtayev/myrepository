@@ -5,7 +5,7 @@ import { compareIso8583, compareReport, compareSummary, resultWord, selectRows }
 import { locateIso8583, parseIso8583, PRESETS } from '../lib/iso8583.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_PAIR_EMV, ISO8583_RESPONSES } from '../samples.js';
 import { inputWords, offersNotice, partHint } from './locate-view.js';
-import { $, copyText, debounce, download, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats } from './ui.js';
+import { $, copyText, debounce, download, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats, settingEvent } from './ui.js';
 
 const SIDES = ['a', 'b'];
 const boxes = [$('#input'), $('#input-b')];
@@ -318,7 +318,7 @@ $('#clear').addEventListener('click', () => {
   boxes[0].focus();
 });
 for (const control of document.querySelectorAll('.options select, .options input')) {
-  control.addEventListener('change', () => {
+  control.addEventListener(settingEvent(control), () => {
     if (control.closest('.reading')) sampleSettings = false;
     trigger();
   });

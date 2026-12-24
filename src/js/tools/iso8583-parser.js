@@ -85,15 +85,8 @@ function run(text) {
   const profile = profileSelect.value;
   const views = iso8583View(r, { hide, profile });
   const report = iso8583Report(r, views, { encoding: how, masked, profile });
-  show(
-    r.error
-      ? notice('error', `${r.error}${r.fields.length ? ' The fields read before that point are shown below.' : ' Try another encoding, or skip a transport header.'}`)
-      : null,
-    !r.error && r.trailing > 0
-      ? notice('warn', `${r.trailing} byte${r.trailing === 1 ? '' : 's'} left over after the last field. The encoding may be wrong, or the message carries a trailer.`)
-      : null,
-    r.error || r.trailing > 0 ? offers() : null,
-    r.error && !part ? elsewhere(text, 'iso8583-parser') : null,
+  const offer = r.error || r.trailing > 0 ? offers() : null;
+  const reading = [
     // What a saved file holds is what the page shows: masked when the page is, and named for it.
     r.fields.length ? exportBar(report, `iso8583-message${masked ? '-masked' : ''}${r.error ? '-incomplete' : ''}`) : null,
     r.bitmapHex
@@ -123,6 +116,19 @@ function run(text) {
           ),
         )
       : null,
+  ];
+  show(
+    r.error
+      ? notice('error', `${r.error}${offer ? '' : r.fields.length ? ' The fields read before that point are shown below.' : ' Try another encoding, or skip a transport header.'}`)
+      : null,
+    !r.error && r.trailing > 0
+      ? notice('warn', `${r.trailing} byte${r.trailing === 1 ? '' : 's'} left over after the last field. The encoding may be wrong, or the message carries a trailer.`)
+      : null,
+    offer,
+    r.error && !part ? elsewhere(text, 'iso8583-parser') : null,
+    // While a complete message is on offer further in, what was read from the first character is
+    // kept but folded away: it is not shown as the result until the visitor asks for it.
+    offer ? h('details', { class: 'first-reading' }, h('summary', null, 'Show what was read from the first character of the text'), reading) : reading,
   );
 }
 

@@ -191,6 +191,27 @@ test('a message carried inside a field of another is not offered beside the mess
   assert.deepEqual([offer.mti, offer.fields, offer.column], ['0200', 3, 9]);
 });
 
+test('the built-in samples behind a log prefix and behind five header bytes are offered, not read as they stand', () => {
+  // The year of the log line reads as a message type; that reading breaks off and is not the result.
+  const logged = `2026-12-24 14:00:00.123 INFO ${ISO8583_ASCII}`;
+  const asItStands = parseIso8583(logged);
+  assert.equal(asItStands.mti, '2026');
+  assert.ok(asItStands.error);
+  const a = only(logged);
+  assert.deepEqual([a.column, a.mti, a.fields, a.bytes, a.before, a.mode], [30, '0200', 18, 220, '2026-12-24 14:00:00.123 INFO', 'text']);
+
+  // Five bytes of a transport header before the packed sample: the offer is the message that the
+  // setting "header bytes to skip = 5" reads, and it says what stands before it.
+  const packed = `6000000000${ISO8583_BCD.replace(/\s+/g, '')}`;
+  assert.ok(parseIso8583(packed).error);
+  const b = only(packed);
+  assert.deepEqual([b.column, b.skip, b.mti, b.fields, b.before, b.mode], [11, 0, '0210', 12, '6000000000', 'hex']);
+  const skipped = parseIso8583(packed, { header: 5 });
+  const taken = parseIso8583(packed.slice(b.from, b.to), { inputMode: b.mode });
+  assert.deepEqual([skipped.error, skipped.mti, skipped.fields.length], [null, '0210', 12]);
+  assert.deepEqual(taken.fields.map((f) => [f.num, f.value]), skipped.fields.map((f) => [f.num, f.value]));
+});
+
 test('nothing is offered on a likeness: a place is offered only when a whole message reads from there', () => {
   const none = { offers: [], more: false };
   // A message pasted as it is needs no offer.

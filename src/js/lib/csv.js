@@ -57,3 +57,47 @@ export function separatorsFor(language) {
   }
   return { delimiter: decimal === ',' || SEMICOLON_WITH_DOT.test(String(language)) ? ';' : ',', decimal };
 }
+
+/**
+ * The marks that the name of an exported statement carries after its base name, for whoever is sent
+ * the file alone: "-incomplete" when entries of the file are not in the rows, "-balance-mismatch"
+ * when the balances of at least one statement do not add up. A check that could not be done is
+ * neither of them: every entry is in the rows, and nothing was found to be wrong.
+ * Returns { suffix, mismatch }, where mismatch counts the statements whose check failed.
+ */
+export function statementMarks({ leftOut = 0, summaries = [] }) {
+  const mismatch = summaries.filter((s) => s.check && !s.check.balanced).length;
+  return { suffix: `${leftOut > 0 ? '-incomplete' : ''}${mismatch > 0 ? '-balance-mismatch' : ''}`, mismatch };
+}
+
+// What Excel does, left to itself, with a cell that it takes for more than text. Microsoft describes
+// each of these: leading zeros are removed, a long number keeps its first 15 digits, digits around
+// the letter E become a number in scientific notation, and 1/2 or 3-4 becomes a date.
+const CHANGED_BY_EXCEL = [
+  ['zeros', /^0\d+$/],
+  ['digits', /^\d{16,}$/],
+  ['exponent', /^\d+E\d+$/i],
+  ['date', /^\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?$/],
+];
+
+/**
+ * The text columns in which Excel would change at least one value when it opens the CSV by itself
+ * or takes the pasted table: [{ label, example, why }], with the first such value of each column and
+ * `why` one of 'zeros', 'digits', 'exponent', 'date'. Columns marked numeric are meant to become
+ * numbers and are not looked at. A date written as 2026-12-15 becomes a date cell and is none of these.
+ */
+export function changedByExcel(columns, rows) {
+  const found = [];
+  for (const column of columns) {
+    if (column.numeric) continue;
+    for (const row of rows) {
+      const value = String(row[column.key] ?? '').trim();
+      const hit = value === '' ? null : CHANGED_BY_EXCEL.find(([, shape]) => shape.test(value));
+      if (hit) {
+        found.push({ label: column.label, example: value, why: hit[0] });
+        break;
+      }
+    }
+  }
+  return found;
+}

@@ -103,6 +103,14 @@ test('data that ends with 90 00 keeps its last data object, and a note names bot
   const cut = read(`${data}9F2608AA9000`);
   assert.ok(cut.error);
   assert.equal(statusWordNote(cut.nodes, cut.error), null);
+  // The amount 90.00 ends with the same two bytes inside its value: one data object, and no note.
+  const amount = read('9F0206000000009000');
+  assert.deepEqual([amount.error, amount.nodes.length, amount.nodes[0].tag, amount.nodes[0].length], [null, 1, '9F02', 6]);
+  assert.equal(statusWordNote(amount.nodes, amount.error), null);
+  // The same amount followed by 90 00: both are kept, and the note names the two readings.
+  const amountAndWord = read('9F02060000000090009000');
+  assert.deepEqual(amountAndWord.nodes.map((n) => [n.tag, n.length]), [['9F02', 6], ['90', 0]]);
+  assert.match(statusWordNote(amountAndWord.nodes, amountAndWord.error), /^The data ends with 90 00, which is read here as tag 90 with no value\..* says nothing about how the payment ended\.$/);
   // 90 00 was read, and what follows it breaks off: the data does not end with it.
   const after = read(`${data}90009F2608AA`);
   assert.ok(after.error);

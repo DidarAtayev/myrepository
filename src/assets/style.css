@@ -217,6 +217,12 @@ textarea[hidden], .mask-note[hidden] { display: none; }
 .notice.offers .btn { display: block; margin-top: 8px; min-height: 44px; }
 /* The way back to the whole text stands on a line of its own, as tall as any other button. */
 .hint.part .btn { display: block; margin: 4px 0 0 -8px; }
+/* A reading that is not the result while a complete message is on offer: closed until it is asked for. */
+details.first-reading { margin-top: 18px; }
+details.first-reading > summary { cursor: pointer; color: var(--text2); padding: 11px 0; }
+/* What the name of the file says, said next to the buttons that save it. */
+.export-note { margin: 12px 0 0; }
+.hint.excel { margin: 10px 0 16px; max-width: 78ch; }
 @media (max-width: 640px) {
   .reading label { max-width: 100%; }
   .reading select { font-size: 1rem; min-height: 44px; min-width: 0; }
