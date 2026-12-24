@@ -295,3 +295,59 @@ test('the mark in the page header and the icon of a browser tab are the outlines
   assert.equal(icon.includes(`d="${mark.small}"`), true);
   assert.equal(icon.includes(mark.blue) && icon.includes(mark.blueOnDark), true);
 });
+
+test('every example that a guide opens in a tool is read by that tool, and reads as the guide says', async () => {
+  const { parseIso8583 } = await import('../src/js/lib/iso8583.js');
+  const { parseTlv, flattenTlv } = await import('../src/js/lib/tlv.js');
+  const { describeTag } = await import('../src/js/lib/emv-tags.js');
+  const bytes = (hex) => Uint8Array.from(hex.match(/../g), (b) => parseInt(b, 16));
+  const tlv = (hex) => {
+    const parsed = parseTlv(bytes(hex));
+    assert.equal(parsed.error ?? null, null, `EMV data ${hex.slice(0, 16)}… is read to its end`);
+    return flattenTlv(parsed.nodes);
+  };
+  const source = (slug) => readFileSync(join(ROOT, 'src', 'guides', `${slug}.html`), 'utf8');
+  const examples = (html) => [...html.matchAll(/\{\{root\}\}([a-z0-9-]+)\/#in=([^"]+)">([^<]+)</g)].map(([, tool, input, text]) => ({ tool, input: decodeURIComponent(input), text }));
+
+  let seen = 0;
+  for (const guide of guides) {
+    for (const { tool, input, text } of examples(source(guide.slug))) {
+      seen += 1;
+      if (tool === 'iso8583-parser') {
+        const r = parseIso8583(input);
+        assert.equal(r.error, null, `${guide.slug}: “${text}” is read without an error`);
+        assert.equal(r.trailing, 0, `${guide.slug}: “${text}” leaves nothing over`);
+        // A link that begins with a message type opens a message of that type, and one that names a response code carries it.
+        const type = /^(\d{4})\b/.exec(text);
+        if (type) assert.equal(r.mti, type[1], `${guide.slug}: “${text}”`);
+        const code = /\bcode (\w\w)\b/.exec(text);
+        if (code) assert.equal(r.fields.find((f) => f.num === 39)?.value, code[1], `${guide.slug}: “${text}”`);
+        const chip = r.fields.find((f) => f.num === 55);
+        if (chip) assert.equal(chip.tlv?.error ?? null, null, `${guide.slug}: field 55 of “${text}” is read to its end`);
+      } else {
+        assert.equal(tool, 'emv-tlv-decoder', `${guide.slug}: “${text}” opens a tool that takes an example`);
+        tlv(input);
+      }
+    }
+  }
+  assert.ok(seen >= 20, 'the guides hand examples over to the tools');
+
+  // Field 55: the table is the content of the example, row by row, in the message and in the decoder link.
+  const field55 = source('iso8583-field-55-emv-data');
+  const rows = [...field55.matchAll(/<tr><td class="mono nowrap">([0-9A-F]+)<\/td><td data-label="Length">(\d+)<\/td><td class="mono" data-label="Value">([0-9A-F]+)<\/td>/g)].map(([, tag, length, value]) => ({ tag, length: Number(length), value }));
+  assert.equal(rows.length, 15);
+  const linked = examples(field55);
+  const inDecoder = tlv(linked.find((e) => e.tool === 'emv-tlv-decoder').input).map((n) => ({ tag: n.tag, length: n.length, value: n.valueHex }));
+  assert.deepEqual(inDecoder, rows);
+  const inMessage = parseIso8583(linked.find((e) => /^The authorisation request/.test(e.text)).input).fields.find((f) => f.num === 55);
+  assert.deepEqual(flattenTlv(inMessage.tlv.nodes).map((n) => ({ tag: n.tag, length: n.length, value: n.valueHex })), rows);
+  assert.equal(inMessage.length, 91);
+
+  // CVM Results: the value shown is the value handed over, and the decoder knows its method, condition and result.
+  for (const { input, text } of examples(source('emv-tag-9f34-cvm-results'))) {
+    assert.equal(input, `9F3403${text}`);
+    const lines = describeTag(tlv(input)[0]).lines.join(' / ');
+    assert.doesNotMatch(lines, /Unknown or|RFU|not recognised/i, `${text}: ${lines}`);
+    assert.match(lines, /Result: (Unknown|Failed|Successful)$/, `${text}: ${lines}`);
+  }
+});

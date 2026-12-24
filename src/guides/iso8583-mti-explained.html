@@ -1,0 +1,153 @@
+  <p>Every ISO 8583 message begins with four digits, the <strong>message type indicator</strong> (MTI). <code>0100</code> asks a card issuer to authorise a payment and <code>0110</code> is the answer. <code>0420</code> says that a transaction is being reversed, and <code>0800</code> is a test of the connection. You do not have to learn these numbers by heart: each digit has a meaning of its own.</p>
+  <p class="jump">On this page: <a href="#digits">the four digits</a> · <a href="#types">message types you will meet</a> · <a href="#functions">request, advice, repeat</a> · <a href="#pairs">how messages pair up</a> · <a href="#editions">editions</a> · <a href="#wire">where the MTI sits</a> · <a href="#try">examples to open</a></p>
+
+  <h2 id="digits">How to read the four digits</h2>
+  <p>Take <code>0110</code> and read it from left to right:</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="The MTI 0110 digit by digit">
+    <table>
+      <thead><tr><th scope="col">Digit</th><th scope="col">Value</th><th scope="col">Reading</th></tr></thead>
+      <tbody>
+        <tr><td class="nowrap">1</td><td class="mono" data-label="Value">0</td><td data-label="Reading">Edition of the standard: ISO 8583:1987.</td></tr>
+        <tr><td class="nowrap">2</td><td class="mono" data-label="Value">1</td><td data-label="Reading">Class: an authorisation message.</td></tr>
+        <tr><td class="nowrap">3</td><td class="mono" data-label="Value">1</td><td data-label="Reading">Function: the response to a request.</td></tr>
+        <tr><td class="nowrap">4</td><td class="mono" data-label="Value">0</td><td data-label="Reading">Origin: the exchange was started on the acquirer’s side.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>So <code>0110</code> is the response to an authorisation request. The last digit names the side that started the exchange, not the sender of this one message: the issuer sends the <code>0110</code>, and its last digit is still <code>0</code>.</p>
+
+  <h3>Digit 1: the edition</h3>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="First digit of the MTI">
+    <table>
+      <thead><tr><th scope="col">Digit</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">0</td><td>ISO 8583:1987</td></tr>
+        <tr><td class="mono">1</td><td>ISO 8583:1993</td></tr>
+        <tr><td class="mono">2</td><td>ISO 8583:2003</td></tr>
+        <tr><td class="mono">8</td><td>National use</td></tr>
+        <tr><td class="mono">9</td><td>Private use</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Digit 2: the class</h3>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Second digit of the MTI">
+    <table class="stack">
+      <thead><tr><th scope="col">Digit</th><th scope="col">Class</th><th scope="col">What the messages are for</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">1</td><td data-label="Class">Authorisation</td><td data-label="What for">Asks whether a payment may go ahead. The account is not posted by this message: the money moves later, when the transaction is cleared. This is the “dual message” way of working.</td></tr>
+        <tr><td class="mono nowrap">2</td><td data-label="Class">Financial</td><td data-label="What for">Authorises and posts in one message, with no clearing file afterwards. This is the “single message” way of working.</td></tr>
+        <tr><td class="mono nowrap">3</td><td data-label="Class">File action</td><td data-label="What for">Adds, changes or deletes a record in a file that the other side keeps, such as a list of blocked cards.</td></tr>
+        <tr><td class="mono nowrap">4</td><td data-label="Class">Reversal and chargeback</td><td data-label="What for">A reversal (last digit 0 or 1) undoes an earlier authorisation. A chargeback (last digit 2 or 3) charges back a financial message that was already cleared.</td></tr>
+        <tr><td class="mono nowrap">5</td><td data-label="Class">Reconciliation</td><td data-label="What for">Carries totals, so that both sides can compare what they have settled.</td></tr>
+        <tr><td class="mono nowrap">6</td><td data-label="Class">Administrative</td><td data-label="What for">Administrative advices, for example that a message was rejected.</td></tr>
+        <tr><td class="mono nowrap">7</td><td data-label="Class">Fee collection</td><td data-label="What for">Fees between the parties.</td></tr>
+        <tr><td class="mono nowrap">8</td><td data-label="Class">Network management</td><td data-label="What for">Sign-on and sign-off, echo tests, key exchange and other functions of the network itself.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Digit 3: the function</h3>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Third digit of the MTI">
+    <table class="stack">
+      <thead><tr><th scope="col">Digit</th><th scope="col">Function</th><th scope="col">What it means</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">0</td><td data-label="Function">Request</td><td data-label="Meaning">Asks the receiver to do something. The receiver may approve or decline.</td></tr>
+        <tr><td class="mono nowrap">1</td><td data-label="Function">Request response</td><td data-label="Meaning">The answer to a request.</td></tr>
+        <tr><td class="mono nowrap">2</td><td data-label="Function">Advice</td><td data-label="Meaning">Tells the receiver that something has already happened. The receiver can only accept it.</td></tr>
+        <tr><td class="mono nowrap">3</td><td data-label="Function">Advice response</td><td data-label="Meaning">Confirms that the advice arrived.</td></tr>
+        <tr><td class="mono nowrap">4</td><td data-label="Function">Notification</td><td data-label="Meaning">Tells the receiver about an event. As with an advice, the receiver can only accept it.</td></tr>
+        <tr><td class="mono nowrap">5</td><td data-label="Function">Notification acknowledgement</td><td data-label="Meaning">Confirms that the notification arrived.</td></tr>
+        <tr><td class="mono nowrap">6, 7</td><td data-label="Function">Instruction and its acknowledgement</td><td data-label="Meaning">The instruction is marked as part of the 2003 edition.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The values 8 and 9 are reserved in the standard. Some networks use them for acknowledgements of their own, so look them up in the network’s specification when you meet one.</p>
+
+  <h3>Digit 4: the origin</h3>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Fourth digit of the MTI">
+    <table>
+      <thead><tr><th scope="col">Digit</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono">0</td><td>Acquirer</td></tr>
+        <tr><td class="mono">1</td><td>Acquirer, repeat</td></tr>
+        <tr><td class="mono">2</td><td>Issuer</td></tr>
+        <tr><td class="mono">3</td><td>Issuer, repeat</td></tr>
+        <tr><td class="mono">4</td><td>Other</td></tr>
+        <tr><td class="mono">5</td><td>Other, repeat</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="types">Message types you will meet</h2>
+  <p>These are the combinations that turn up most often in card traffic of the 1987 edition. Any other MTI can be read from its digits in the same way. Which of them a network really uses, and for what, is written in that network’s specification.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Common message type indicators">
+    <table class="stack">
+      <thead><tr><th scope="col">MTI</th><th scope="col">Name</th><th scope="col">What it does</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">0100</td><td data-label="Name">Authorisation request</td><td data-label="What it does">Asks the issuer whether a payment may go ahead.</td></tr>
+        <tr><td class="mono nowrap">0110</td><td data-label="Name">Authorisation response</td><td data-label="What it does">The answer, with the response code in field 39.</td></tr>
+        <tr><td class="mono nowrap">0120</td><td data-label="Name">Authorisation advice</td><td data-label="What it does">Reports an authorisation that has already been given without an online request, for example on a paper voucher while the terminal was out of order.</td></tr>
+        <tr><td class="mono nowrap">0121</td><td data-label="Name">Authorisation advice, repeat</td><td data-label="What it does">The same advice sent again, because no answer came.</td></tr>
+        <tr><td class="mono nowrap">0130</td><td data-label="Name">Authorisation advice response</td><td data-label="What it does">Confirms that the advice was received.</td></tr>
+        <tr><td class="mono nowrap">0200</td><td data-label="Name">Financial request</td><td data-label="What it does">Asks for approval and posts to the account in one step, for example a cash withdrawal.</td></tr>
+        <tr><td class="mono nowrap">0210</td><td data-label="Name">Financial response</td><td data-label="What it does">The answer to a financial request.</td></tr>
+        <tr><td class="mono nowrap">0220</td><td data-label="Name">Financial advice</td><td data-label="What it does">Reports a financial transaction that has already taken place, such as the final amount of a hotel stay.</td></tr>
+        <tr><td class="mono nowrap">0230</td><td data-label="Name">Financial advice response</td><td data-label="What it does">Confirms that the advice was received.</td></tr>
+        <tr><td class="mono nowrap">0400</td><td data-label="Name">Reversal request</td><td data-label="What it does">Asks to undo an earlier transaction.</td></tr>
+        <tr><td class="mono nowrap">0410</td><td data-label="Name">Reversal response</td><td data-label="What it does">The answer to a reversal request.</td></tr>
+        <tr><td class="mono nowrap">0420</td><td data-label="Name">Reversal advice</td><td data-label="What it does">Tells the issuer that a transaction has been reversed.</td></tr>
+        <tr><td class="mono nowrap">0421</td><td data-label="Name">Reversal advice, repeat</td><td data-label="What it does">The same advice sent again.</td></tr>
+        <tr><td class="mono nowrap">0430</td><td data-label="Name">Reversal advice response</td><td data-label="What it does">Confirms that the reversal advice was received.</td></tr>
+        <tr><td class="mono nowrap">0800</td><td data-label="Name">Network management request</td><td data-label="What it does">Sign-on, sign-off, echo test or key exchange. Field 70 says which.</td></tr>
+        <tr><td class="mono nowrap">0810</td><td data-label="Name">Network management response</td><td data-label="What it does">The answer to a network management request.</td></tr>
+        <tr><td class="mono nowrap">0820</td><td data-label="Name">Network management advice</td><td data-label="What it does">Reports a network event, such as a change of key.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="functions">Request, advice, repeat</h2>
+  <p>The third digit changes what the receiver is allowed to do, and that matters more than it looks.</p>
+  <ul>
+    <li>A <strong>request</strong> (<code>xx0x</code>) is a question. The receiver decides, and the sender waits for the response before it goes on.</li>
+    <li>An <strong>advice</strong> (<code>xx2x</code>) is a statement of fact. The action has already happened, so the receiver cannot decline it. It confirms receipt with an advice response (<code>xx3x</code>).</li>
+    <li>A <strong>repeat</strong> has a last digit of 1, 3 or 5. It is the same message sent again because the first one got no answer. <code>0421</code> is the repeat of <code>0420</code>. The digit lets the receiver see that it may already have processed the first copy.</li>
+  </ul>
+  <p>A reversal can come in both forms. As a request (<code>0400</code>) it asks. As an advice (<code>0420</code>) it reports that the transaction has already been given up, for example after a timeout. A network’s specification says which form it uses.</p>
+
+  <h2 id="pairs">How messages pair up</h2>
+  <p>A response keeps the first two digits of the message it answers and has a third digit that is one higher: <code>0100</code> and <code>0110</code>, <code>0200</code> and <code>0210</code>, <code>0420</code> and <code>0430</code>, <code>0800</code> and <code>0810</code>.</p>
+  <p>The MTI alone does not tell you which request a response belongs to. That is done with other fields, such as the system trace audit number (field 11) and the transmission date and time (field 7). A reversal also names the message it undoes in field 90, the original data elements, which begin with the MTI, the trace number and the date and time of the original. Which fields a network matches on is in its specification.</p>
+
+  <h2 id="editions">Editions of the standard</h2>
+  <p>The first digit tells you which edition the message follows. <code>0100</code> is an authorisation request of the 1987 edition and <code>1100</code> is the same of the 1993 edition. The meaning of the other three digits stays the same, but the list of fields does not: the editions define some fields differently, and the response code in field 39 has two characters in 1987 and three digits in 1993.</p>
+  <p>Card networks base their messages on the standard and adapt it with fields and uses of their own. The parser on this site uses the field definitions of the 1987 edition.</p>
+
+  <h2 id="wire">Where the MTI sits in a message</h2>
+  <p>The MTI comes first, before the bitmap. Its four digits can be written in several ways, and the standard leaves the choice to each network:</p>
+  <ul>
+    <li>as four text characters: <code>0100</code> is the bytes <code>30 31 30 30</code> in ASCII and <code>F0 F1 F0 F0</code> in EBCDIC;</li>
+    <li>packed into two bytes, one digit in each half byte: <code>01 00</code>.</li>
+  </ul>
+  <p>Many links put something in front of the message, such as a length prefix of two bytes or a transport header. If the first four digits of a dump make no sense as an MTI, there is probably such a header before them. The parser lets you skip a number of header bytes.</p>
+
+  <h2 id="try">Examples to open</h2>
+  <p>Each link opens a made-up message in the ISO 8583 parser on this site. The message is in the address after the <code>#</code> sign, which your browser does not send to a server.</p>
+  <ul>
+    <li><a href="{{root}}iso8583-parser/#in=0100723C048008C0800016411111111111111100000000000001250012150930000001231330001215291205100634909000123TERM0001MERCHANT0000001978">0100: an authorisation request</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0110723800000E80800016411111111111111100000000000001250012150930000001231330001215634909000123A1B2C300TERM0001978">0110: its response, approved</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0420F238000008808000000000400000000016411111111111111100000000000001250012150930000001231330001215634909000123TERM0001978010000012312150930000000000000000000000000">0420: a reversal advice with field 90</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0800822000000000000004000000000000001215093000000124301">0800: an echo test</a> and <a href="{{root}}iso8583-parser/#in=081082200000020000000400000000000000121509300000012400301">0810: its response</a></li>
+  </ul>
+
+  <h2>Sources and scope</h2>
+  <p>ISO 8583 is published and sold by ISO, and this page was not written from the text of the standard. Its tables were checked against a public description of it:</p>
+  <ul>
+    <li><a href="https://en.wikipedia.org/wiki/ISO_8583">Wikipedia, “ISO 8583”</a>: the four tables of the message type indicator and its list of example message types.</li>
+  </ul>
+  <p>The page describes the MTI as the 1987 edition defines it. What a particular network does with each message type, which types it leaves out and which values it adds are outside its scope.</p>
+
+  <aside class="cta">
+    <p><strong>Have a message to read?</strong> Try it with test data: the parser reads the MTI, decodes the bitmap and lists every field with its name.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}iso8583-parser/#sample=ascii">Open the ISO 8583 parser</a></div>
+  </aside>

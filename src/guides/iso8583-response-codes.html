@@ -1,0 +1,209 @@
+  <p>A card authorisation ends with a response message, and in it <strong>field 39, the response code</strong>. In the 1987 edition of ISO 8583 it is two characters. <code>00</code> means approved. Every other value tells you something: a decline and its reason, a request to keep the card, or that the request never reached the issuer.</p>
+  <p>The codes on this page are those of the 1987 edition as they are commonly published. Card networks keep most of the meanings, change some and add codes of their own, so a network’s own list always comes first.</p>
+  <p class="jump">On this page: <a href="#where">where the code is</a> · <a href="#approved">approved</a> · <a href="#declined">declined</a> · <a href="#pickup">keep the card</a> · <a href="#request">the request itself</a> · <a href="#systems">systems</a> · <a href="#twice">reasons that appear twice</a> · <a href="#networks">networks differ</a> · <a href="#1993">the 1993 codes</a> · <a href="#chip">chip cards</a> · <a href="#try">examples to open</a></p>
+
+  <h2 id="where">Where the code is</h2>
+  <p>Field 39 is a fixed field of two characters, letters or digits. It is in the response to a request (<code>0110</code>, <code>0210</code>, <code>0410</code>, <code>0810</code>) and in the response to an advice (<code>0130</code>, <code>0430</code>). Networks also put it into some advices and reversals, where it repeats or explains an earlier answer.</p>
+  <p>The code says what the answer is. It does not say who gave it. An approval comes from the issuer or from a service that answers on its behalf. A code such as <code>91</code> can come from a switch on the way, because the issuer did not answer at all.</p>
+
+  <h2 id="approved">Approved</h2>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes that approve">
+    <table class="stack">
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to know</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">00</td><td data-label="Meaning">Approved or completed successfully</td><td data-label="What to know">The only code that is a plain yes. An approved authorisation normally also carries an approval code in field 38.</td></tr>
+        <tr><td class="mono nowrap">08</td><td data-label="Meaning">Honour with identification</td><td data-label="What to know">Approved, on condition that the cardholder is identified.</td></tr>
+        <tr><td class="mono nowrap">10</td><td data-label="Meaning">Approved for partial amount</td><td data-label="What to know">Less than the requested amount was approved. The response says how much, and where it says so depends on the network.</td></tr>
+        <tr><td class="mono nowrap">11</td><td data-label="Meaning">Approved (VIP)</td><td data-label="What to know">An approval. Networks that use this code define what sets it apart.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="declined">Declined: the card or the account</h2>
+  <p>With these codes the request reached someone who could decide, and the answer was not a yes. The card stays with the cardholder.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes that decline because of the card or the account">
+    <table class="stack">
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to know</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">05</td><td data-label="Meaning">Do not honour</td><td data-label="What to know">A decline without a reason. The code says nothing more, so only the issuer can explain it.</td></tr>
+        <tr><td class="mono nowrap">01, 02</td><td data-label="Meaning">Refer to card issuer</td><td data-label="What to know">The issuer wants to be contacted before it decides. It is not an approval. What happens next is a matter of the network’s rules.</td></tr>
+        <tr><td class="mono nowrap">14</td><td data-label="Meaning">Invalid card number</td><td data-label="What to know">The number is not one the issuer knows. Check field 2 for a wrong or missing digit.</td></tr>
+        <tr><td class="mono nowrap">15</td><td data-label="Meaning">No such issuer</td><td data-label="What to know">The first digits of the card number do not lead to an issuer.</td></tr>
+        <tr><td class="mono nowrap">51</td><td data-label="Meaning">Not sufficient funds</td><td data-label="What to know">The balance or the credit limit does not cover the amount.</td></tr>
+        <tr><td class="mono nowrap">54</td><td data-label="Meaning">Expired card</td><td data-label="What to know">The card is past its expiry date. Check the date that was sent in field 14.</td></tr>
+        <tr><td class="mono nowrap">55</td><td data-label="Meaning">Incorrect PIN</td><td data-label="What to know">The PIN was wrong. Further wrong tries count towards a limit, see code 75.</td></tr>
+        <tr><td class="mono nowrap">75</td><td data-label="Meaning">Allowable number of PIN tries exceeded</td><td data-label="What to know">Too many wrong PINs. When the card can be used with a PIN again is up to the issuer.</td></tr>
+        <tr><td class="mono nowrap">56</td><td data-label="Meaning">No card record</td><td data-label="What to know">The issuer has no record of this card.</td></tr>
+        <tr><td class="mono nowrap">57</td><td data-label="Meaning">Transaction not permitted to cardholder</td><td data-label="What to know">This card may not make this kind of transaction, for example cash from a card that is for purchases only.</td></tr>
+        <tr><td class="mono nowrap">58</td><td data-label="Meaning">Transaction not permitted to terminal</td><td data-label="What to know">This terminal or merchant may not make this kind of transaction. The cause is on the accepting side.</td></tr>
+        <tr><td class="mono nowrap">59</td><td data-label="Meaning">Suspected fraud</td><td data-label="What to know">The issuer’s fraud checks stopped the transaction.</td></tr>
+        <tr><td class="mono nowrap">61</td><td data-label="Meaning">Exceeds withdrawal amount limit</td><td data-label="What to know">A limit on the amount, per transaction or per period, would be passed.</td></tr>
+        <tr><td class="mono nowrap">65</td><td data-label="Meaning">Exceeds withdrawal frequency limit</td><td data-label="What to know">A limit on the number of transactions in a period would be passed.</td></tr>
+        <tr><td class="mono nowrap">62</td><td data-label="Meaning">Restricted card</td><td data-label="What to know">The card is restricted, for example to a country or a kind of merchant.</td></tr>
+        <tr><td class="mono nowrap">63</td><td data-label="Meaning">Security violation</td><td data-label="What to know">A security check failed. Networks define which one.</td></tr>
+        <tr><td class="mono nowrap">39, 52, 53</td><td data-label="Meaning">No credit, chequing or savings account</td><td data-label="What to know">The account type asked for in the processing code (field 3) does not exist for this card.</td></tr>
+        <tr><td class="mono nowrap">93</td><td data-label="Meaning">Transaction cannot be completed, violation of law</td><td data-label="What to know">The issuer may not allow the transaction for legal reasons.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="pickup">Declined, and keep the card</h2>
+  <p>These codes decline and also ask to keep the card. Public code lists show this with the words “pick up” or “capture” in the description: a cash machine keeps the card, and a merchant follows the instructions of the acquirer.</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Response codes that ask to keep the card">
+    <table>
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">04</td><td>Pick up card</td></tr>
+        <tr><td class="mono nowrap">07</td><td>Pick up card, special condition</td></tr>
+        <tr><td class="mono nowrap">33</td><td>Expired card</td></tr>
+        <tr><td class="mono nowrap">34</td><td>Suspected fraud</td></tr>
+        <tr><td class="mono nowrap">36</td><td>Restricted card</td></tr>
+        <tr><td class="mono nowrap">38</td><td>Allowable PIN tries exceeded</td></tr>
+        <tr><td class="mono nowrap">41</td><td>Lost card</td></tr>
+        <tr><td class="mono nowrap">43</td><td>Stolen card</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Lists do not agree on all of them. <code>04</code>, <code>07</code> and <code>43</code> carry “pick up” in the list of the 1987 edition as it is commonly published. For the others the wording depends on the network: the table of raw network codes in PayPal’s Braintree documentation has “Expired card pick-up” for <code>33</code> on one network and “Expired card, capture” on another, and gives <code>41</code> as “Lost card pick up” on one network and plain “Lost card” on two more.</p>
+
+  <h2 id="request">Declined: the request itself</h2>
+  <p>Here the card may be fine. Something in the message was not acceptable, so look at the message before you look at the cardholder.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes about the request">
+    <table class="stack">
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to check</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">03</td><td data-label="Meaning">Invalid merchant</td><td data-label="What to check">The merchant named in the message is not accepted. The merchant’s identifier is in field 42.</td></tr>
+        <tr><td class="mono nowrap">12</td><td data-label="Meaning">Invalid transaction</td><td data-label="What to check">The receiver does not accept this kind of transaction. The processing code in field 3 is a good place to start.</td></tr>
+        <tr><td class="mono nowrap">13</td><td data-label="Meaning">Invalid amount</td><td data-label="What to check">The amount in field 4 is not acceptable to the receiver.</td></tr>
+        <tr><td class="mono nowrap">30</td><td data-label="Meaning">Format error</td><td data-label="What to check">A field is missing, too long or wrongly coded. Read the message field by field.</td></tr>
+        <tr><td class="mono nowrap">40</td><td data-label="Meaning">Requested function not supported</td><td data-label="What to check">The receiver does not offer what the message asks for.</td></tr>
+        <tr><td class="mono nowrap">25</td><td data-label="Meaning">Unable to locate record on file</td><td data-label="What to check">The receiver cannot find the record that the message refers to.</td></tr>
+        <tr><td class="mono nowrap">94</td><td data-label="Meaning">Duplicate transmission</td><td data-label="What to check">The receiver has already seen this message. Compare the trace number (field 11) and the date and time (field 7).</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="systems">Not processed: systems and routing</h2>
+  <p>These codes say nothing about the card. The request did not get an answer from the issuer, or could not be handled when it arrived.</p>
+  <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes about systems and routing">
+    <table class="stack">
+      <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to know</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">91</td><td data-label="Meaning">Issuer or switch is inoperative</td><td data-label="What to know">The issuer, or a system on the way to it, did not answer.</td></tr>
+        <tr><td class="mono nowrap">92</td><td data-label="Meaning">Financial institution or intermediate network facility cannot be found for routing</td><td data-label="What to know">No route to the issuer of this card number.</td></tr>
+        <tr><td class="mono nowrap">96</td><td data-label="Meaning">System malfunction</td><td data-label="What to know">An error in a system that handled the message.</td></tr>
+        <tr><td class="mono nowrap">68</td><td data-label="Meaning">Response received too late</td><td data-label="What to know">An answer came after the sender had stopped waiting for it.</td></tr>
+        <tr><td class="mono nowrap">90</td><td data-label="Meaning">Cutoff is in process</td><td data-label="What to know">A switch is ending its business day and starting the next. The transaction can be sent again in a few minutes.</td></tr>
+        <tr><td class="mono nowrap">19</td><td data-label="Meaning">Re-enter transaction</td><td data-label="What to know">The receiver asks for the transaction to be sent again.</td></tr>
+        <tr><td class="mono nowrap">06</td><td data-label="Meaning">Error</td><td data-label="What to know">An error with no further detail.</td></tr>
+        <tr><td class="mono nowrap">31</td><td data-label="Meaning">Bank not supported by switch</td><td data-label="What to know">The switch does not serve this issuer.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The list of the 1987 edition has more codes than these tables, among them codes for file updates, such as <code>24</code> and <code>27</code>, and one for reconciliation, <code>95</code>.</p>
+
+  <h2 id="twice">Reasons that appear twice</h2>
+  <p>Several reasons are in the list twice: an expired card is <code>33</code> and <code>54</code>, suspected fraud is <code>34</code> and <code>59</code>, a restricted card is <code>36</code> and <code>62</code>, and too many PIN tries are <code>38</code> and <code>75</code>. The reason is the same and the instruction differs. In network lists the lower code of each pair is the one with “pick up” or “capture” in its description, and the higher one only declines.</p>
+  <p>The 1993 edition makes this visible in the code itself: its codes from 100 to 199 decline, and its codes from 200 to 299 decline and ask for the card.</p>
+
+  <h2 id="networks">The same code on different networks</h2>
+  <p>A response code is only as exact as the network’s definition of it. Mastercard publishes a list of response codes for several networks, with a column for each. In that list <code>00</code>, <code>05</code>, <code>51</code> and <code>91</code> are marked for all five networks, while <code>01</code> and <code>08</code> are not marked for all of them. The page says of its own table that actual descriptions may differ from those shown, and it recommends not to write code against the descriptions.</p>
+  <p>Three things follow from this:</p>
+  <ul>
+    <li><strong>Codes outside the list.</strong> The 1987 list keeps ranges free for national and for private use. <code>76</code> to <code>89</code> and every code from <code>N0</code> to <code>ZZ</code> are for private use, so their meaning is whatever a network gave them. Mastercard’s list has <code>N0</code>, for example, marked for three of the five networks. Look such a code up with the network that sent it.</li>
+    <li><strong>Different words.</strong> <code>51</code> is “Not sufficient funds” in the standard’s list and “Insufficient funds/over credit limit” in the list above. The meaning is the same here. A description can also add a detail or leave one out, so do not read more into it than it says.</li>
+    <li><strong>What to do next.</strong> Whether a declined transaction may be tried again, and how often, is a rule of the network and not part of the code. It is outside this page.</li>
+  </ul>
+
+  <h2 id="1993">The codes of the 1993 edition</h2>
+  <p>A message of the 1993 edition has an MTI that begins with 1, and its field 39 holds three digits. The first digit gives the kind of answer:</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Ranges of the 1993 response codes">
+    <table>
+      <thead><tr><th scope="col">Range</th><th scope="col">Kind of answer</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">000–099</td><td>Approved</td></tr>
+        <tr><td class="mono nowrap">100–199</td><td>Declined, the card is not kept</td></tr>
+        <tr><td class="mono nowrap">200–299</td><td>Declined, the card is to be kept</td></tr>
+        <tr><td class="mono nowrap">300–399</td><td>Result of a file action</td></tr>
+        <tr><td class="mono nowrap">400–499</td><td>Result of a reversal or chargeback</td></tr>
+        <tr><td class="mono nowrap">500–599</td><td>Result of a reconciliation</td></tr>
+        <tr><td class="mono nowrap">600–699</td><td>Result of an administrative message</td></tr>
+        <tr><td class="mono nowrap">700–799</td><td>Result of a fee collection message</td></tr>
+        <tr><td class="mono nowrap">800–899</td><td>Result of a network management message</td></tr>
+        <tr><td class="mono nowrap">900–901</td><td>Advice acknowledged</td></tr>
+        <tr><td class="mono nowrap">902–949</td><td>The transaction could not be processed</td></tr>
+        <tr><td class="mono nowrap">950–999</td><td>In an advice response: why the transfer of financial liability was rejected</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>The reasons are largely the same as in 1987. This table pairs codes that have the same description in the two lists. It is a comparison of wording and not an official conversion.</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="The same reasons in the 1987 and 1993 code lists">
+    <table>
+      <thead><tr><th scope="col">Reason</th><th scope="col">1987</th><th scope="col">1993</th></tr></thead>
+      <tbody>
+        <tr><td>Approved</td><td class="mono">00</td><td class="mono">000</td></tr>
+        <tr><td>Honour with identification</td><td class="mono">08</td><td class="mono">001</td></tr>
+        <tr><td>Approved for partial amount</td><td class="mono">10</td><td class="mono">002</td></tr>
+        <tr><td>Do not honour</td><td class="mono">05</td><td class="mono">100</td></tr>
+        <tr><td>Expired card</td><td class="mono">54</td><td class="mono">101</td></tr>
+        <tr><td>Allowable PIN tries exceeded</td><td class="mono">75</td><td class="mono">106</td></tr>
+        <tr><td>Refer to card issuer</td><td class="mono">01</td><td class="mono">107</td></tr>
+        <tr><td>Invalid amount</td><td class="mono">13</td><td class="mono">110</td></tr>
+        <tr><td>Invalid card number</td><td class="mono">14</td><td class="mono">111</td></tr>
+        <tr><td>Not sufficient funds</td><td class="mono">51</td><td class="mono">116</td></tr>
+        <tr><td>Incorrect PIN</td><td class="mono">55</td><td class="mono">117</td></tr>
+        <tr><td>Transaction not permitted to cardholder</td><td class="mono">57</td><td class="mono">119</td></tr>
+        <tr><td>Transaction not permitted to terminal</td><td class="mono">58</td><td class="mono">120</td></tr>
+        <tr><td>Exceeds withdrawal amount limit</td><td class="mono">61</td><td class="mono">121</td></tr>
+        <tr><td>Lost card, keep it</td><td class="mono">41</td><td class="mono">208</td></tr>
+        <tr><td>Stolen card, keep it</td><td class="mono">43</td><td class="mono">209</td></tr>
+        <tr><td>Invalid transaction</td><td class="mono">12</td><td class="mono">902</td></tr>
+        <tr><td>Format error</td><td class="mono">30</td><td class="mono">904</td></tr>
+        <tr><td>Issuer or switch inoperative</td><td class="mono">91</td><td class="mono">907</td></tr>
+        <tr><td>No destination found for routing</td><td class="mono">92</td><td class="mono">908</td></tr>
+        <tr><td>System malfunction</td><td class="mono">96</td><td class="mono">909</td></tr>
+        <tr><td>Duplicate transmission</td><td class="mono">94</td><td class="mono">913</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2 id="chip">Chip cards: the same code goes to the card</h2>
+  <p>In a chip transaction the terminal hands the answer on to the card as the Authorisation Response Code, tag <code>8A</code>. EMV’s example of a message layout pairs tag <code>8A</code> with field 39.</p>
+  <p>When a transaction is not authorised online, there is no field 39 to pass on, and the terminal makes up the code itself. EMV defines four values for this:</p>
+  <div class="table-wrap full" tabindex="0" role="region" aria-label="Authorisation Response Codes that the terminal generates">
+    <table>
+      <thead><tr><th scope="col">Tag 8A</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td class="mono nowrap">Y1</td><td>Offline approved</td></tr>
+        <tr><td class="mono nowrap">Z1</td><td>Offline declined</td></tr>
+        <tr><td class="mono nowrap">Y3</td><td>Unable to go online, offline approved</td></tr>
+        <tr><td class="mono nowrap">Z3</td><td>Unable to go online, offline declined</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>These four are values of tag <code>8A</code> and come from the terminal. You find them in chip data and in the terminal’s records, not in an issuer’s response.</p>
+
+  <h2 id="try">Examples to open</h2>
+  <p>Each link opens a made-up response in the ISO 8583 parser on this site, which shows the code with its meaning next to it. The message is in the address after the <code>#</code> sign, which your browser does not send to a server.</p>
+  <ul>
+    <li><a href="{{root}}iso8583-parser/#in=0110723800000E80800016411111111111111100000000000001250012150930000001231330001215634909000123A1B2C300TERM0001978">0110 with code 00, approved</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0110723800000A8080001641111111111111110000000000000125001215093000000123133000121563490900012351TERM0001978">0110 with code 51, not sufficient funds</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0110723800000A8080001641111111111111110000000000000125001215093000000123133000121563490900012305TERM0001978">0110 with code 05, do not honour</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0110723800000A8080001641111111111111110000000000000125001215093000000123133000121563490900012391TERM0001978">0110 with code 91, issuer or switch is inoperative</a></li>
+  </ul>
+  <p>The four digits at the start of each message are explained in <a href="{{root}}guides/iso8583-mti-explained/">the guide to the message type indicator</a>.</p>
+
+  <h2>Sources and scope</h2>
+  <p>ISO 8583 is published and sold by ISO, and this page was not written from the text of the standard. The codes and their wording were checked against public lists:</p>
+  <ul>
+    <li><a href="https://en.wikipedia.org/wiki/ISO_8583">Wikipedia, “ISO 8583”</a>: the response codes of the 1987 edition, the reserved ranges, and the response codes of the 1993 edition.</li>
+    <li><a href="https://developer.mastercard.com/mastercard-send/documentation/implementation/network-response-codes/">Mastercard Developers, “Network Response Codes”</a>: a public list of the codes in field 39 for Mastercard and four other networks, with its note that descriptions may differ.</li>
+    <li><a href="https://developer.paypal.com/braintree/docs/guides/pinless-debit/optimized-debit-routing/network-response-codes/">PayPal Developer (Braintree), “Network Response Codes”</a>: a public table of the raw codes of five debit networks, used here for the “pick up” and “capture” wording.</li>
+    <li><a href="https://www.emvco.com/specifications/book-4-cardholder-attendant-and-acquirer-interface-requirements-2/">EMV Book 4, version 4.4</a>: Annex A6 with Table 35 for the codes that a terminal generates, and Annex C for the pairing of tag 8A with field 39.</li>
+  </ul>
+  <p>The rules of each network on what a merchant or an acquirer may do after a given code are outside the scope of this page.</p>
+
+  <aside class="cta">
+    <p><strong>Have a response to read?</strong> Try it with test data: the parser names the response code and lists every other field of the message.</p>
+    <div class="actions"><a class="btn primary big" href="{{root}}iso8583-parser/#sample=ascii">Open the ISO 8583 parser</a></div>
+  </aside>

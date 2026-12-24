@@ -349,6 +349,58 @@ export const guides = [
     caveat: 'Card schemes, contactless kernels and processors add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
     published: '2026-12-23',
   },
+  {
+    slug: 'iso8583-mti-explained',
+    draft: true,
+    title: 'ISO 8583 MTI explained: 0100, 0110, 0200, 0420, 0800',
+    lead: 'The four digits at the start of every ISO 8583 message say which edition it follows, what it is for, whether it asks or reports, and which side began the exchange. Here is how to read them one at a time.',
+    description:
+      'How to read an ISO 8583 message type indicator (MTI): the four digits for edition, class, function and origin, the message types you will meet such as 0100, 0110, 0200, 0420 and 0800, the difference between a request, an advice and a repeat, and example messages to open in a parser.',
+    about: 'ISO 8583 · MTI',
+    answers: 'What the four digits at the start of a card message mean, and which messages belong together',
+    tools: ['iso8583-parser'],
+    caveat: 'Card networks decide which message types they use and for what, so treat the specification of your network as the last word.',
+    published: '2026-12-23',
+  },
+  {
+    slug: 'iso8583-response-codes',
+    draft: true,
+    title: 'ISO 8583 response codes (field 39) explained',
+    lead: 'Field 39 of a response says how a card transaction ended: approved, declined with a reason, or not processed at all. Here are the codes of the 1987 edition in groups, with what each one tells you and what it leaves open.',
+    description:
+      'What the response code in field 39 of an ISO 8583 message means: 00 approved, 05 do not honour, 51 not sufficient funds, 54 expired card, 55 incorrect PIN, 91 issuer or switch inoperative and the others in groups, why networks differ, the three-digit codes of the 1993 edition, and example responses to open in a parser.',
+    about: 'ISO 8583 · field 39',
+    answers: 'What a response code such as 05, 51 or 91 says about a card transaction, and what it does not say',
+    tools: ['iso8583-parser'],
+    caveat: 'Card networks change some meanings and add codes of their own, so treat the code list of your network as the last word.',
+    published: '2026-12-23',
+  },
+  {
+    slug: 'iso8583-field-55-emv-data',
+    draft: true,
+    title: 'ISO 8583 field 55: the EMV chip data, tag by tag',
+    lead: 'Field 55 carries what a chip card and a terminal tell the issuer: the cryptogram, the counters and the terminal’s own checks. Here is how the field is laid out, which tags to expect in a request and in a response, and what goes wrong when you read it.',
+    description:
+      'What ISO 8583 field 55 (ICC data) contains and how to read it: the tag, length and value layout, an example decoded tag by tag (9F26, 9F27, 9F10, 95, 9F34 and others), the tags EMV Book 4 expects in a request and in a response, chip data that travels in other fields, and common mistakes with the length.',
+    about: 'ISO 8583 · field 55',
+    answers: 'Which chip data travels in field 55 of a card message, and how to take it apart',
+    tools: ['iso8583-parser', 'emv-tlv-decoder'],
+    caveat: 'Card networks decide which tags field 55 carries and how it is coded, so treat the specification of your network as the last word.',
+    published: '2026-12-23',
+  },
+  {
+    slug: 'emv-tag-9f34-cvm-results',
+    draft: true,
+    title: 'EMV tag 9F34 (CVM Results) explained, byte by byte',
+    lead: 'The CVM Results are three bytes in which a payment terminal records how the cardholder was verified: the method, the condition under which the card allowed it, and the result. Here is what each byte means and how to read values such as 420300, 1F0302 and 3F0000.',
+    description:
+      'What EMV tag 9F34, the CVM Results, means: the method in byte 1 (offline PIN, online PIN, signature, no CVM), the condition in byte 2, the result in byte 3, values you will meet such as 420300, 410302, 1E0300, 1F0302 and 3F0000, how the terminal fills the tag in, and how to read it with the TVR and the TSI.',
+    about: 'EMV · tag 9F34',
+    answers: 'How the cardholder was verified in a chip transaction, and why “unknown” is a normal result',
+    tools: ['emv-tlv-decoder', 'iso8583-parser'],
+    caveat: 'Card schemes, contactless kernels and issuers add their own rules on top of the EMV specifications, so treat their documentation as the last word.',
+    published: '2026-12-23',
+  },
 ];
 
 // Pages about the site itself, in the order of the footer. Each has its text in src/pages/<slug>.html.
