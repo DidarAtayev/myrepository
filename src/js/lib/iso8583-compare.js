@@ -98,7 +98,7 @@ function amountRemark(f4, f49, a, b) {
  * masked, but compared as they are: a row can then differ where nothing on it shows a difference, and
  * says so.
  *
- * Returns { rows, key, counts, complete, unread, pair, notices, pans }.
+ * Returns { rows, key, counts, complete, unread, chipErrors, partial, pair, notices, pans }.
  * A row is { field, tag, name, a, b, gapA, gapB, noteA, noteB, status, hiddenDifference, remark }:
  * field is 'MTI' or a three-digit field number, tag is '' or the tag of a data object in field 55,
  * a and b are the values as shown, or null with gapA or gapB saying why: 'absent' when the message
@@ -106,7 +106,9 @@ function amountRemark(f4, f49, a, b) {
  * wrong before the value. status is 'same', 'differs', 'onlyA', 'onlyB' or 'unread'.
  * key is the rows shown first. counts adds up the rows of fields, not of data objects.
  * complete says for each message whether it was read to its end with no byte left over, and unread
- * lists the fields that were not read. pair is what pairOf() says of the two message types.
+ * lists the fields that were not read. chipErrors lists, for each message, the chip data that broke
+ * off: [{ field, offset, message }]. partial is true when anything was left unread.
+ * pair is what pairOf() says of the two message types.
  * notices are [{ kind: 'warn' | 'info', text }]: what the reader has to know before trusting the rows.
  */
 export function compareIso8583(a, b, { mask = false } = {}) {
@@ -129,6 +131,8 @@ export function compareIso8583(a, b, { mask = false } = {}) {
 
   const rows = [];
   const counts = { same: 0, differs: 0, onlyA: 0, onlyB: 0, unread: 0 };
+  // Chip data that could not be read to its end: [{ field, offset, message }] for each message.
+  const chipErrors = { A: [], B: [] };
   const mtiCell = (r) => (r.mti ? { raw: r.mti, shown: r.mti } : 'unread');
   rows.push(rowOf({ field: 'MTI', tag: '', name: 'Message type', noteA: a.mtiInfo ?? '', noteB: b.mtiInfo ?? '' }, mtiCell(a), mtiCell(b)));
 
@@ -143,15 +147,22 @@ export function compareIso8583(a, b, { mask = false } = {}) {
     // Chip data: one row for each data object, in the order of message A, then what only B has.
     const ca = chipObjects(x, hide);
     const cb = chipObjects(y, hide);
+    for (const [side, f] of [['A', x], ['B', y]]) if (f?.tlv?.error) chipErrors[side].push({ field: num, ...f.tlv.error });
     if (ca.length === 0 && cb.length === 0) continue;
+    // How long the field is on each side: selectRows() gives this in place of the whole field.
+    fieldRow.bytes = { a: x ? x.value.length / 2 : null, b: y ? y.value.length / 2 : null };
     // A data object that is missing on one side is absent only if that side's chip data was read whole.
     const gap = (f, side) => (side === 'absent' ? 'absent' : side === 'unread' || !f.tlv || f.tlv.error ? 'unread' : 'absent');
     const [gapA, gapB] = [gap(x, left), gap(y, right)];
     const inB = new Map(cb.map((o) => [o.key, o]));
     const inA = new Set(ca.map((o) => o.key));
-    for (const o of [...ca, ...cb.filter((p) => !inA.has(p.key))]) {
-      rows.push(rowOf({ field: fieldRow.field, tag: o.tag, name: o.name, noteA: '', noteB: '' }, inA.has(o.key) ? o : gapA, inB.get(o.key) ?? gapB));
-    }
+    const objects = [...ca, ...cb.filter((p) => !inA.has(p.key))].map((o) =>
+      rowOf({ field: fieldRow.field, tag: o.tag, name: o.name, noteA: '', noteB: '' }, inA.has(o.key) ? o : gapA, inB.get(o.key) ?? gapB),
+    );
+    rows.push(...objects);
+    // Masked, the field is shown as its size on both sides. Where a row below shows what is not the
+    // same, the difference is not a hidden one.
+    if (objects.some((row) => row.status !== 'same')) fieldRow.hiddenDifference = false;
   }
 
   const fieldRow = (field) => rows.find((row) => row.field === field && row.tag === '');
@@ -179,6 +190,17 @@ export function compareIso8583(a, b, { mask = false } = {}) {
     }
     notices.push({ kind: 'warn', text: `The comparison is partial. ${text} Nothing is concluded here about whether the two messages belong together.` });
   }
+
+  // Chip data that broke off: the data objects read before that point are compared, the rest is not.
+  for (const side of ['A', 'B']) {
+    for (const e of chipErrors[side]) {
+      notices.push({
+        kind: 'warn',
+        text: `Field ${e.field} of message ${side}: EMV data is incomplete at offset ${e.offset}: ${e.message} The data objects of message ${side} after that point could not be read: they are marked “Not read” and are not counted as a difference.`,
+      });
+    }
+  }
+  const partial = !settled || chipErrors.A.length > 0 || chipErrors.B.length > 0;
 
   if (settled && pair) {
     const compared = Object.keys(TIES).map(fieldRow).filter((row) => row && (row.status === 'same' || row.status === 'differs'));
@@ -210,7 +232,24 @@ export function compareIso8583(a, b, { mask = false } = {}) {
     f39.remark = `The meaning given is that of ISO 8583:1987; a network can define its own codes.${declinedWithoutReason ? ' Code 05 is a decline without a reason: only the issuer can explain it.' : ''}`;
   }
 
-  return { rows, key: rows.filter((row) => row.tag === '' && KEY.includes(row.field)), counts, complete, unread, pair, notices, pans };
+  return { rows, key: rows.filter((row) => row.tag === '' && KEY.includes(row.field)), counts, complete, unread, chipErrors, partial, pair, notices, pans };
+}
+
+/**
+ * The rows that the page shows and that a copied table or a saved file holds: all of them, or only
+ * those that are not the same. The page and the files take the same selection, so a file never holds
+ * a row that the page left out. In the second case the row of a field with chip data gives the size
+ * of the field and not the field itself, which would bring back the data objects that were left out.
+ * Rows that could not be read are kept: they are not known to be the same.
+ * Returns { rows, leftOut, onlyOther }.
+ */
+export function selectRows(result, onlyOther = false) {
+  if (!onlyOther) return { rows: result.rows, leftOut: 0, onlyOther: false };
+  const size = (value, bytes) => (value === null ? null : `${bytes} bytes. The whole field is left out of this view; choose “All fields” to see it.`);
+  const rows = result.rows
+    .filter((row) => row.status !== 'same')
+    .map((row) => (row.bytes ? { ...row, a: size(row.a, row.bytes.a), b: size(row.b, row.bytes.b) } : row));
+  return { rows, leftOut: result.rows.length - rows.length, onlyOther: true };
 }
 
 /**
@@ -241,6 +280,9 @@ export function compareSummary(result, { a, b }) {
     const found = by(tags, status);
     if (found.length > 0) lines.push(`EMV tags in field 55, ${label}: ${found.map((row) => row.tag).join(', ')}`);
   }
+  for (const side of ['A', 'B']) {
+    for (const e of result.chipErrors[side]) lines.push(`Field ${e.field} of message ${side}: chip data not read to the end`);
+  }
   if (!(result.complete.A && result.complete.B)) {
     lines.push('The comparison is partial: nothing is concluded about whether the two messages belong together');
   } else if (result.pair) {
@@ -261,10 +303,21 @@ export function compareSummary(result, { a, b }) {
   return lines.join('\n');
 }
 
-/** The comparison as rows and as an object to save: see lib/report.js. a and b are { result, how }: what was read and how. */
-export function compareReport(result, { a, b, masked = false } = {}) {
-  const side = (r, how) => ({ messageType: r.mti ?? null, ...(r.mtiInfo ? { messageTypeMeaning: r.mtiInfo } : {}), readAs: how, ...(r.error ? { error: r.error } : {}), ...(r.trailing > 0 ? { bytesLeftOver: r.trailing } : {}) });
-  const rows = result.rows.map((row) => ({ field: row.field, tag: row.tag, name: row.name, a: row.a ?? '', b: row.b ?? '', result: resultWord(row), remark: row.remark }));
+/**
+ * The comparison as rows and as an object to save: see lib/report.js. a and b are { result, how }:
+ * what was read and how. selection is what selectRows() returned: the rows of the table and of the
+ * object are those, and no others.
+ */
+export function compareReport(result, { a, b, masked = false, selection = selectRows(result) } = {}) {
+  const side = (r, how, chip) => ({
+    messageType: r.mti ?? null,
+    ...(r.mtiInfo ? { messageTypeMeaning: r.mtiInfo } : {}),
+    readAs: how,
+    ...(r.error ? { error: r.error } : {}),
+    ...(r.trailing > 0 ? { bytesLeftOver: r.trailing } : {}),
+    ...(chip.length > 0 ? { chipDataError: chip.map((e) => `Field ${e.field}: EMV data is incomplete at offset ${e.offset}: ${e.message}`).join(' ') } : {}),
+  });
+  const rows = selection.rows.map((row) => ({ field: row.field, tag: row.tag, name: row.name, a: row.a ?? '', b: row.b ?? '', result: resultWord(row), remark: row.remark }));
   return {
     table: {
       columns: [
@@ -281,12 +334,14 @@ export function compareReport(result, { a, b, masked = false } = {}) {
     json: {
       tool: 'ISO 8583 message compare (payfiletools.com)',
       ...(masked ? { masked: true, note: MASKED_NOTE } : {}),
-      messageA: side(a.result, a.how),
-      messageB: side(b.result, b.how),
-      ...(result.complete.A && result.complete.B ? {} : { partial: true }),
+      messageA: side(a.result, a.how, result.chipErrors.A),
+      messageB: side(b.result, b.how, result.chipErrors.B),
+      ...(result.partial ? { partial: true } : {}),
       fields: { same: result.counts.same, different: result.counts.differs, onlyInA: result.counts.onlyA, onlyInB: result.counts.onlyB, notRead: result.counts.unread },
       notices: result.notices.map((n) => n.text),
-      rows: result.rows.map((row) => ({
+      // The figures above are of the whole comparison. The rows below can be a part of it.
+      ...(selection.onlyOther ? { rowsIncluded: 'Only the rows that are not the same', rowsLeftOut: selection.leftOut } : {}),
+      rows: selection.rows.map((row) => ({
         field: row.field,
         ...(row.tag ? { emvTag: row.tag } : {}),
         name: row.name,

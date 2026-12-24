@@ -1,7 +1,7 @@
 // Two ISO 8583 messages side by side. Unlike the other tools this page has two boxes, so it wires
 // them itself; the rules are those of wireInput() in ui.js. What is pasted here is never put into
 // the address of the page: a link can only name one of the built-in samples.
-import { compareIso8583, compareReport, compareSummary, resultWord } from '../lib/iso8583-compare.js';
+import { compareIso8583, compareReport, compareSummary, resultWord, selectRows } from '../lib/iso8583-compare.js';
 import { parseIso8583, PRESETS } from '../lib/iso8583.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_PAIR_EMV, ISO8583_RESPONSES } from '../samples.js';
 import { $, copyText, debounce, download, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats } from './ui.js';
@@ -131,11 +131,13 @@ function run() {
 
   const result = compareIso8583(a, b, { mask: masked });
   const sides = { a: { result: a, how: howRead(a) }, b: { result: b, how: howRead(b) } };
-  const report = compareReport(result, { ...sides, masked });
-  const partial = !(result.complete.A && result.complete.B);
+  const { partial } = result;
+  // One selection for the table on the page, the copied table and both files.
   const onlyOther = $('#show').value === 'differences';
-  const rows = onlyOther ? result.rows.filter((row) => row.status !== 'same') : result.rows;
-  const left = result.rows.length - rows.length;
+  const selection = selectRows(result, onlyOther);
+  const { rows, leftOut } = selection;
+  const report = compareReport(result, { ...sides, masked, selection });
+  const notRead = rows.some((row) => row.status === 'unread');
 
   show(
     parsed.map((r, i) => (r.error ? notice('error', `Message ${'AB'[i]}: ${r.error}`) : null)),
@@ -145,8 +147,9 @@ function run() {
         ? h('p', { class: 'hint' }, `The encoding of message ${'AB'[i]} was detected, and that can go wrong for a message that is not whole. If you know it, set it under “How message ${'AB'[i]} is read”.`)
         : null,
     ),
-    // What a saved file holds is what the page shows: masked when the page is, and named for it.
-    exportBar(report, `iso8583-compare${masked ? '-masked' : ''}${partial ? '-incomplete' : ''}`),
+    // What a saved file holds is what the table below shows: the same rows, masked when the page is,
+    // and named for both. With no row to show there is nothing to save.
+    rows.length ? exportBar(report, `iso8583-compare${onlyOther ? '-differences' : ''}${masked ? '-masked' : ''}${partial ? '-incomplete' : ''}`) : null,
     stats([
       ['Message A', a.mti ?? '–'],
       ['Message B', b.mti ?? '–'],
@@ -156,6 +159,7 @@ function run() {
       ['Only in B', result.counts.onlyB],
       ...(result.counts.unread > 0 ? [['Not read', result.counts.unread]] : []),
     ]),
+    h('p', { class: 'hint' }, 'The figures count data fields. The message type and the data objects inside field 55 are rows of the table, and are not counted.'),
     parsed.map((r, i) => h('p', { class: 'hint' }, `Message ${'AB'[i]}: ${r.mtiInfo ? `${r.mtiInfo}. ` : ''}${r.autoDetected ? 'Detected encoding' : 'Encoding'}: ${howRead(r)}.`)),
     result.notices.filter((n) => n.kind === 'info').map((n) => h('p', { class: 'hint' }, n.text)),
     masked ? h('p', { class: 'hint' }, `${MASKED_NOTE} The values are compared as they are, before they are masked.`) : null,
@@ -165,8 +169,21 @@ function run() {
     h('h3', null, onlyOther ? 'What is not the same' : 'All fields'),
     rows.length
       ? table(rows, 'The two messages, field by field')
-      : h('p', { class: 'hint' }, 'No difference: every field of message A is in message B with the same value, and B has no field that A lacks.'),
-    onlyOther && rows.length ? h('p', { class: 'hint' }, `${left} row${left === 1 ? '' : 's'} with the same value on both sides ${left === 1 ? 'is' : 'are'} not shown.`) : null,
+      : h(
+          'p',
+          { class: 'hint' },
+          partial
+            ? 'No difference in what was read. The comparison is partial: see the warning above.'
+            : 'No difference: every field of message A is in message B with the same value, and B has no field that A lacks.',
+        ),
+    onlyOther && rows.length
+      ? h(
+          'p',
+          { class: 'hint' },
+          `${leftOut} row${leftOut === 1 ? '' : 's'} with the same value on both sides ${leftOut === 1 ? 'is' : 'are'} not shown, and ${leftOut === 1 ? 'is' : 'are'} not in the copied table or the saved files.`,
+          notRead ? ' Rows marked “Not read” are listed here as well: they are not differences.' : '',
+        )
+      : null,
   );
 }
 

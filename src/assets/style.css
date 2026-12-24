@@ -246,6 +246,11 @@ details.reading { margin-top: 2px; }
 /* The line is a touch target, so it is given height. */
 details.reading > summary { cursor: pointer; font-size: 0.875rem; color: var(--text2); padding: 9px 0; }
 details.reading > .options { margin-top: 0; }
+@media (max-width: 380px) {
+  /* Some WebKit builds count the full text of a select's longest option as overflow even when the
+     select itself fits, and the page then scrolls sideways. The padding keeps the focus ring. */
+  details.reading > .options label { overflow: clip; padding: 4px; margin: -4px; }
+}
 .output h3 { font-size: 0.8125rem; line-height: 1.4; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 28px 0 8px; }
 /* The summary is shown in full before it is copied or saved. */
 .share pre.summary { margin: 0 0 10px; padding: 12px 14px; background: var(--field); border: 1px solid var(--rule); font-family: var(--mono); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }

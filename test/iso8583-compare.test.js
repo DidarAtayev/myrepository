@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { toCsv } from '../src/js/lib/csv.js';
-import { compareIso8583, compareReport, compareSummary, pairOf, resultWord } from '../src/js/lib/iso8583-compare.js';
+import { compareIso8583, compareReport, compareSummary, pairOf, resultWord, selectRows } from '../src/js/lib/iso8583-compare.js';
 import { parseIso8583 } from '../src/js/lib/iso8583.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_PAIR_EMV, ISO8583_RESPONSES } from '../src/js/samples.js';
 import { buildIso8583 } from './helpers/iso8583-build.js';
@@ -174,6 +174,116 @@ test('the chip data of field 55 is compared one data object at a time', () => {
   f55.tlv.error = { offset: 14, message: 'test' };
   const partial = compareIso8583(whole, broken);
   assert.deepEqual([of(partial, '055', '9F26').status, of(partial, '055', '95').status, of(partial, '055', '95').gapB], ['same', 'unread', 'unread']);
+});
+
+test('chip data that breaks off is named with its place, and what follows it is not a difference', () => {
+  // The same request twice. In the second the length of tag 95 is not a length, so the reading of field 55 stops there.
+  const text = ISO8583_PAIR_EMV[0].replace('95050000048000', '95FE0000048000');
+  assert.notEqual(text, ISO8583_PAIR_EMV[0]);
+  const [a, b] = [parseIso8583(ISO8583_PAIR_EMV[0]), parseIso8583(text)];
+  const stopped = b.fields.find((f) => f.num === 55).tlv;
+  assert.equal(b.error, null);
+  assert.match(stopped.error.message, /^Tag 95 /);
+  const result = compareIso8583(a, b);
+  assert.deepEqual([result.complete, result.partial], [{ A: true, B: true }, true]);
+  assert.deepEqual(result.chipErrors, { A: [], B: [{ field: 55, ...stopped.error }] });
+  assert.deepEqual(warnings(result), [
+    `Field 55 of message B: EMV data is incomplete at offset ${stopped.error.offset}: ${stopped.error.message} The data objects of message B after that point could not be read: they are marked “Not read” and are not counted as a difference.`,
+  ]);
+  // What was read before that point is compared. What comes after it is neither absent nor different.
+  const chip = result.rows.filter((row) => row.tag !== '');
+  const at = chip.findIndex((row) => row.tag === '95');
+  assert.equal(at > 0 && at < chip.length - 1, true);
+  assert.equal(chip.slice(0, at).every((row) => row.status === 'same'), true);
+  assert.equal(chip.slice(at).every((row) => row.status === 'unread' && row.gapB === 'unread' && resultWord(row) === 'Not read in B'), true);
+  assert.deepEqual([fieldsBy(result, 'onlyA'), fieldsBy(result, 'onlyB'), fieldsBy(result, 'differs')], [[], [], ['055']]);
+  const report = compareReport(result, { a: { result: a, how: 'A' }, b: { result: b, how: 'B' } });
+  assert.equal(report.json.partial, true);
+  assert.equal(report.json.messageA.chipDataError, undefined);
+  assert.equal(report.json.messageB.chipDataError, `Field 55: EMV data is incomplete at offset ${stopped.error.offset}: ${stopped.error.message}`);
+  const summary = compareSummary(result, { a, b });
+  assert.match(summary, /^Field 55 of message B: chip data not read to the end$/m);
+  assert.match(summary, /^EMV tags in field 55, not read: 95, /m);
+  // The other way round, the message that broke off is A.
+  const swapped = compareIso8583(b, a);
+  assert.deepEqual([swapped.chipErrors.A.length, swapped.chipErrors.B.length, swapped.partial], [1, 0, true]);
+  assert.match(warnings(swapped)[0], /^Field 55 of message A: /);
+  // Whole chip data on both sides: nothing of this is said.
+  const whole = compare(...ISO8583_PAIR_EMV).result;
+  assert.deepEqual([whole.chipErrors, whole.partial, warnings(whole)], [{ A: [], B: [] }, false, []]);
+});
+
+test('the copied table and the saved files hold the rows that the page shows, and no others', () => {
+  const { a, b, result } = compare(...ISO8583_PAIR_EMV);
+  const sides = { a: { result: a, how: 'A' }, b: { result: b, how: 'B' } };
+  const keys = (rows) => rows.map((row) => `${row.field}.${row.tag ?? row.emvTag ?? ''}`);
+  // All fields: every row, as before.
+  const all = selectRows(result);
+  assert.deepEqual([all.rows, all.leftOut, all.onlyOther], [result.rows, 0, false]);
+  const full = compareReport(result, sides);
+  assert.equal(full.table.rows.length, result.rows.length);
+  assert.equal(full.json.rowsIncluded, undefined);
+  assert.equal(everything(full).includes(PAN), true);
+  // Only what is not the same: the rows that are the same are in neither the table nor the files.
+  const part = selectRows(result, true);
+  const same = result.rows.filter((row) => row.status === 'same');
+  assert.equal(same.length > 5 && part.rows.length > 5, true);
+  assert.deepEqual(keys(part.rows), keys(result.rows.filter((row) => row.status !== 'same')));
+  assert.deepEqual([part.leftOut, part.onlyOther], [same.length, true]);
+  const report = compareReport(result, { ...sides, selection: part });
+  assert.deepEqual(keys(report.table.rows), keys(part.rows));
+  assert.deepEqual(report.json.rows.map((row) => `${row.field}.${row.emvTag ?? ''}`), keys(part.rows));
+  assert.deepEqual([report.json.rowsIncluded, report.json.rowsLeftOut], ['Only the rows that are not the same', same.length]);
+  // The figures stay those of the whole comparison.
+  assert.deepEqual(report.json.fields, full.json.fields);
+  // Field 2 is the same in both messages: with the rows that are the same left out, the card number is in no file, masked or not.
+  assert.equal(of(result, '002').status, 'same');
+  assert.equal(everything(report).includes(PAN), false);
+  // The same request twice, with one byte of the TVR changed in the second: every other data object is the same.
+  // The row of field 55 does not bring those back inside the whole field.
+  const twice = compare(ISO8583_PAIR_EMV[0], ISO8583_PAIR_EMV[0].replace('95050000048000', '95050000008000'));
+  const changed = selectRows(twice.result, true);
+  assert.deepEqual(keys(changed.rows), ['055.', '055.95']);
+  const f55 = changed.rows[0];
+  assert.match(f55.a, /^\d+ bytes\. The whole field is left out of this view; choose “All fields” to see it\.$/);
+  assert.equal(f55.a, f55.b);
+  assert.equal(of(twice.result, '055').a, twice.a.fields.find((f) => f.num === 55).value);
+  const changedReport = compareReport(twice.result, { a: { result: twice.a, how: 'A' }, b: { result: twice.b, how: 'B' }, selection: changed });
+  const sameObjects = twice.result.rows.filter((row) => row.tag !== '' && row.status === 'same' && row.a.length >= 6);
+  assert.equal(sameObjects.length > 5, true);
+  for (const row of sameObjects) assert.equal(everything(changedReport).includes(row.a), false, `tag ${row.tag}`);
+  assert.equal(everything(changedReport).includes(PAN), false);
+  assert.equal(everything(changedReport).includes('0000008000'), true);
+  // Masked, field 55 is shown as its size on both sides. The row below shows what differs, so the
+  // difference is not called a hidden one. It is, when no row below shows it.
+  const maskedTwice = compare(ISO8583_PAIR_EMV[0], ISO8583_PAIR_EMV[0].replace('95050000048000', '95050000008000'), { mask: true }).result;
+  assert.equal(of(maskedTwice, '055').a, of(maskedTwice, '055').b);
+  assert.equal(resultWord(of(maskedTwice, '055')), 'Different');
+  const other = structuredClone(twice.a);
+  const field = other.fields.find((f) => f.num === 55);
+  // One byte of the field is changed, and the data objects read from it are left as they were.
+  field.value = field.value.slice(0, -2) + (field.value.endsWith('00') ? '01' : '00');
+  assert.equal(resultWord(of(compareIso8583(twice.a, other, { mask: true }), '055')), 'Different, in the part that is hidden');
+  // Masked, the selection is the same rows.
+  const masked = compare(...ISO8583_PAIR_EMV, { mask: true }).result;
+  assert.deepEqual(keys(selectRows(masked, true).rows), keys(part.rows));
+  // A message against itself leaves no row, so there is nothing to save.
+  const none = compare(ISO8583_PAIR_EMV[0], ISO8583_PAIR_EMV[0]).result;
+  assert.deepEqual([selectRows(none, true).rows, selectRows(none, true).leftOut], [[], none.rows.length]);
+});
+
+test('two messages that both break off: the fields not read are listed, and are not called the same', () => {
+  const read = { preset: 'bcd', inputMode: 'hex' };
+  // The packed sample response, cut inside field 41 at two places.
+  const [a, b] = [parseIso8583(ISO8583_RESPONSES.cutOff, read), parseIso8583(ISO8583_BCD.slice(0, (61 + 5) * 2), read)];
+  assert.match(a.error, /^Field 41 needs 8 bytes/);
+  assert.match(b.error, /^Field 41 needs 8 bytes/);
+  const result = compareIso8583(a, b);
+  assert.deepEqual([fieldsBy(result, 'unread'), fieldsBy(result, 'differs'), fieldsBy(result, 'onlyA'), fieldsBy(result, 'onlyB')], [['041', '049'], [], [], []]);
+  assert.equal(resultWord(of(result, '041')), 'Not read in A or B');
+  assert.equal(result.partial, true);
+  // In the view of what is not the same these two rows stay: the page does not say "No difference".
+  assert.deepEqual(selectRows(result, true).rows.map((row) => row.field), ['041', '049']);
 });
 
 test('masked values are compared as they are, and a difference that cannot be seen is said', () => {
