@@ -53,6 +53,26 @@ function chipObjects(field, hide) {
 }
 
 /**
+ * Where the chip data of a field could not be read as EMV data: at its top level, inside a template,
+ * or from its first byte. Returns [{ offset, message, inside? }] in the order of the bytes; inside is
+ * the tag of the template that the reading stopped in.
+ */
+function chipFaults(field) {
+  if (!field) return [];
+  if (!field.tlv) return field.tlvError ? [field.tlvError] : [];
+  const found = field.tlv.error ? [field.tlv.error] : [];
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      if (node.childError) found.push({ ...node.childError, inside: node.tag });
+      if (node.children) walk(node.children);
+    }
+  };
+  walk(field.tlv.nodes);
+  return found.sort((x, y) => x.offset - y.offset);
+}
+const placeOf = (e) => `offset ${e.offset}${e.inside ? `, inside template ${e.inside}` : ''}: ${e.message}`;
+
+/**
  * Says whether two message types are a request and its response: the same version and class, and a
  * function digit of 0 answered by 1, or of 2 (advice) answered by 3. Returns null, or which message
  * is which: { request: 'A' | 'B', response: 'A' | 'B' }.
@@ -106,8 +126,9 @@ function amountRemark(f4, f49, a, b) {
  * wrong before the value. status is 'same', 'differs', 'onlyA', 'onlyB' or 'unread'.
  * key is the rows shown first. counts adds up the rows of fields, not of data objects.
  * complete says for each message whether it was read to its end with no byte left over, and unread
- * lists the fields that were not read. chipErrors lists, for each message, the chip data that broke
- * off: [{ field, offset, message }]. partial is true when anything was left unread.
+ * lists the fields that were not read. chipErrors lists, for each message, where chip data that is
+ * compared one data object at a time could not be read: [{ field, offset, message, inside? }].
+ * partial is true when anything was left unread.
  * pair is what pairOf() says of the two message types.
  * notices are [{ kind: 'warn' | 'info', text }]: what the reader has to know before trusting the rows.
  */
@@ -131,7 +152,7 @@ export function compareIso8583(a, b, { mask = false } = {}) {
 
   const rows = [];
   const counts = { same: 0, differs: 0, onlyA: 0, onlyB: 0, unread: 0 };
-  // Chip data that could not be read to its end: [{ field, offset, message }] for each message.
+  // Where chip data could not be read as EMV data: [{ field, offset, message, inside? }] for each message.
   const chipErrors = { A: [], B: [] };
   const mtiCell = (r) => (r.mti ? { raw: r.mti, shown: r.mti } : 'unread');
   rows.push(rowOf({ field: 'MTI', tag: '', name: 'Message type', noteA: a.mtiInfo ?? '', noteB: b.mtiInfo ?? '' }, mtiCell(a), mtiCell(b)));
@@ -147,13 +168,16 @@ export function compareIso8583(a, b, { mask = false } = {}) {
     // Chip data: one row for each data object, in the order of message A, then what only B has.
     const ca = chipObjects(x, hide);
     const cb = chipObjects(y, hide);
-    for (const [side, f] of [['A', x], ['B', y]]) if (f?.tlv?.error) chipErrors[side].push({ field: num, ...f.tlv.error });
+    // With no data object on either side the field is compared as a whole, like any other.
     if (ca.length === 0 && cb.length === 0) continue;
+    const faults = { A: chipFaults(x), B: chipFaults(y) };
+    for (const side of ['A', 'B']) chipErrors[side].push(...faults[side].map((e) => ({ field: num, ...e })));
     // How long the field is on each side: selectRows() gives this in place of the whole field.
     fieldRow.bytes = { a: x ? x.value.length / 2 : null, b: y ? y.value.length / 2 : null };
-    // A data object that is missing on one side is absent only if that side's chip data was read whole.
-    const gap = (f, side) => (side === 'absent' ? 'absent' : side === 'unread' || !f.tlv || f.tlv.error ? 'unread' : 'absent');
-    const [gapA, gapB] = [gap(x, left), gap(y, right)];
+    // A data object that is missing on one side is absent only if that side's chip data was read whole:
+    // otherwise it may lie in the part that was not read, at the top level or inside a template.
+    const gap = (side, cell) => (cell === 'absent' ? 'absent' : cell === 'unread' || faults[side].length > 0 ? 'unread' : 'absent');
+    const [gapA, gapB] = [gap('A', left), gap('B', right)];
     const inB = new Map(cb.map((o) => [o.key, o]));
     const inA = new Set(ca.map((o) => o.key));
     const objects = [...ca, ...cb.filter((p) => !inA.has(p.key))].map((o) =>
@@ -191,12 +215,14 @@ export function compareIso8583(a, b, { mask = false } = {}) {
     notices.push({ kind: 'warn', text: `The comparison is partial. ${text} Nothing is concluded here about whether the two messages belong together.` });
   }
 
-  // Chip data that broke off: the data objects read before that point are compared, the rest is not.
+  // Chip data that could not be read in full: the data objects that were read are compared, and one
+  // that is missing on that side is not called absent. This says nothing about what a network allows.
   for (const side of ['A', 'B']) {
-    for (const e of chipErrors[side]) {
+    for (const field of [...new Set(chipErrors[side].map((e) => e.field))]) {
+      const where = chipErrors[side].filter((e) => e.field === field).map((e) => `At ${placeOf(e)}`).join(' ');
       notices.push({
         kind: 'warn',
-        text: `Field ${e.field} of message ${side}: EMV data is incomplete at offset ${e.offset}: ${e.message} The data objects of message ${side} after that point could not be read: they are marked “Not read” and are not counted as a difference.`,
+        text: `Field ${field} of message ${side} could not be read in full as EMV data. ${where} The data objects that were read are compared. One that is missing from message ${side} is marked “Not read” and is not counted as a difference: it may lie in the part that was not read.`,
       });
     }
   }
@@ -281,7 +307,7 @@ export function compareSummary(result, { a, b }) {
     if (found.length > 0) lines.push(`EMV tags in field 55, ${label}: ${found.map((row) => row.tag).join(', ')}`);
   }
   for (const side of ['A', 'B']) {
-    for (const e of result.chipErrors[side]) lines.push(`Field ${e.field} of message ${side}: chip data not read to the end`);
+    for (const field of [...new Set(result.chipErrors[side].map((e) => e.field))]) lines.push(`Field ${field} of message ${side}: chip data not read in full`);
   }
   if (!(result.complete.A && result.complete.B)) {
     lines.push('The comparison is partial: nothing is concluded about whether the two messages belong together');
@@ -315,7 +341,7 @@ export function compareReport(result, { a, b, masked = false, selection = select
     readAs: how,
     ...(r.error ? { error: r.error } : {}),
     ...(r.trailing > 0 ? { bytesLeftOver: r.trailing } : {}),
-    ...(chip.length > 0 ? { chipDataError: chip.map((e) => `Field ${e.field}: EMV data is incomplete at offset ${e.offset}: ${e.message}`).join(' ') } : {}),
+    ...(chip.length > 0 ? { chipDataError: chip.map((e) => `Field ${e.field}: EMV data is incomplete at ${placeOf(e)}`).join(' ') } : {}),
   });
   const rows = selection.rows.map((row) => ({ field: row.field, tag: row.tag, name: row.name, a: row.a ?? '', b: row.b ?? '', result: resultWord(row), remark: row.remark }));
   return {

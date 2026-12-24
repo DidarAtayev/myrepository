@@ -188,7 +188,7 @@ test('chip data that breaks off is named with its place, and what follows it is 
   assert.deepEqual([result.complete, result.partial], [{ A: true, B: true }, true]);
   assert.deepEqual(result.chipErrors, { A: [], B: [{ field: 55, ...stopped.error }] });
   assert.deepEqual(warnings(result), [
-    `Field 55 of message B: EMV data is incomplete at offset ${stopped.error.offset}: ${stopped.error.message} The data objects of message B after that point could not be read: they are marked “Not read” and are not counted as a difference.`,
+    `Field 55 of message B could not be read in full as EMV data. At offset ${stopped.error.offset}: ${stopped.error.message} The data objects that were read are compared. One that is missing from message B is marked “Not read” and is not counted as a difference: it may lie in the part that was not read.`,
   ]);
   // What was read before that point is compared. What comes after it is neither absent nor different.
   const chip = result.rows.filter((row) => row.tag !== '');
@@ -202,15 +202,75 @@ test('chip data that breaks off is named with its place, and what follows it is 
   assert.equal(report.json.messageA.chipDataError, undefined);
   assert.equal(report.json.messageB.chipDataError, `Field 55: EMV data is incomplete at offset ${stopped.error.offset}: ${stopped.error.message}`);
   const summary = compareSummary(result, { a, b });
-  assert.match(summary, /^Field 55 of message B: chip data not read to the end$/m);
+  assert.match(summary, /^Field 55 of message B: chip data not read in full$/m);
   assert.match(summary, /^EMV tags in field 55, not read: 95, /m);
   // The other way round, the message that broke off is A.
   const swapped = compareIso8583(b, a);
   assert.deepEqual([swapped.chipErrors.A.length, swapped.chipErrors.B.length, swapped.partial], [1, 0, true]);
-  assert.match(warnings(swapped)[0], /^Field 55 of message A: /);
+  assert.match(warnings(swapped)[0], /^Field 55 of message A could not be read in full as EMV data\. /);
   // Whole chip data on both sides: nothing of this is said.
   const whole = compare(...ISO8583_PAIR_EMV).result;
   assert.deepEqual([whole.chipErrors, whole.partial, warnings(whole)], [{ A: [], B: [] }, false, []]);
+});
+
+test('chip data that goes wrong inside a template, or in its first data object, is said and is not a difference', () => {
+  const read = { preset: 'bcd', inputMode: 'hex' };
+  const message = (chip) => parseIso8583(buildIso8583('0100', { 11: '000123', 55: chip }, 'bcd'), read);
+  const stopped = 'Tag 95 declares 6 bytes but only 5 remain.';
+  // In each second message tag 95 states six bytes where five follow. The length of field 55 itself is right.
+  const cases = [
+    { name: 'inside template 77', good: '770795050000048000', bad: '770795060000048000', offset: 2, inside: '77' },
+    { name: 'in the first data object', good: '95050000048000', bad: '95060000048000', offset: 0 },
+  ];
+  for (const { name, good, bad, offset, inside } of cases) {
+    const [a, b] = [message(good), message(bad)];
+    assert.deepEqual([a.error, b.error, a.trailing, b.trailing], [null, null, 0, 0], name);
+    const place = `offset ${offset}${inside ? `, inside template ${inside}` : ''}: ${stopped}`;
+    // The message that goes wrong as B, and then as A.
+    for (const [x, y, side, other] of [[a, b, 'B', 'A'], [b, a, 'A', 'B']]) {
+      const result = compareIso8583(x, y);
+      const row = of(result, '055', '95');
+      assert.deepEqual([row.status, resultWord(row), of(result, '055').status], ['unread', `Not read in ${side}`, 'differs'], name);
+      assert.equal(result.rows.some((r) => r.status === 'onlyA' || r.status === 'onlyB'), false, name);
+      assert.deepEqual(result.chipErrors[side], [{ field: 55, offset, message: stopped, ...(inside ? { inside } : {}) }], name);
+      assert.deepEqual([result.chipErrors[other], result.partial, result.complete], [[], true, { A: true, B: true }], name);
+      assert.deepEqual(warnings(result), [
+        `Field 55 of message ${side} could not be read in full as EMV data. At ${place} The data objects that were read are compared. One that is missing from message ${side} is marked “Not read” and is not counted as a difference: it may lie in the part that was not read.`,
+      ], name);
+      const report = compareReport(result, { a: { result: x, how: 'A' }, b: { result: y, how: 'B' } });
+      assert.equal(report.json.partial, true, name);
+      assert.equal(report.json[`message${side}`].chipDataError, `Field 55: EMV data is incomplete at ${place}`, name);
+      assert.equal(report.json[`message${other}`].chipDataError, undefined, name);
+      // The summary says so, calls nothing absent and repeats no value of a field.
+      const summary = compareSummary(result, { a: x, b: y });
+      assert.match(summary, new RegExp(`^Field 55 of message ${side}: chip data not read in full$`, 'm'), name);
+      assert.match(summary, /^EMV tags in field 55, not read: 95$/m, name);
+      assert.doesNotMatch(summary, /^EMV tags in field 55, only in/m, name);
+      for (const value of ['000123', '0000048000', good, bad]) assert.equal(summary.includes(value), false, `${name}: ${value}`);
+    }
+    // The same message twice, whole: nothing is said.
+    const same = compareIso8583(a, message(good));
+    assert.deepEqual([warnings(same), same.partial, same.chipErrors, of(same, '055', '95').status], [[], false, { A: [], B: [] }, 'same'], name);
+    // Wrong in the same way on both sides: no data object was read from either, so the field is compared as a whole.
+    const both = compareIso8583(b, message(bad));
+    assert.deepEqual([of(both, '055').status, both.rows.filter((r) => r.tag !== ''), warnings(both), both.partial], ['same', [], [], false], name);
+  }
+  // When not one data object can be read, the parser gives the field as bytes and keeps where the reading stopped.
+  const whole = message('95060000048000').fields.find((f) => f.num === 55);
+  assert.deepEqual([whole.tlv, whole.tlvError, whole.value], [undefined, { offset: 0, message: stopped }, '95060000048000']);
+  assert.equal(message('95050000048000').fields.find((f) => f.num === 55).tlvError, undefined);
+  // The data objects around a template that goes wrong are read, and are still compared.
+  const [a, b] = [message('9F270180770795050000048000' + '9A03261215'), message('9F270180770795060000048000' + '9A03261216')];
+  const around = compareIso8583(a, b);
+  assert.deepEqual(
+    around.rows.filter((r) => r.tag !== '').map((r) => `${r.tag} ${resultWord(r)}`),
+    ['9F27 Same', '95 Not read in B', '9A Different'],
+  );
+  assert.deepEqual(around.chipErrors.B, [{ field: 55, offset: 6, message: stopped, inside: '77' }]);
+  // A template inside a template: the place is still found, and names the inner template.
+  const deep = compareIso8583(message('7009770795050000048000'), message('7009770795060000048000'));
+  assert.deepEqual(deep.chipErrors, { A: [], B: [{ field: 55, offset: 4, message: stopped, inside: '77' }] });
+  assert.equal(resultWord(of(deep, '055', '95')), 'Not read in B');
 });
 
 test('the copied table and the saved files hold the rows that the page shows, and no others', () => {

@@ -314,6 +314,8 @@ function interpret(num, value) {
 /**
  * Parses message bytes with a fixed encoding.
  * Returns { mti, mtiInfo, bitmapHex, fields: [{num, name, type, length, value, raw, note, tlv}], error, trailing }.
+ * A field 55 has tlv when at least one data object was read from it; when none was, it has tlvError,
+ * which says where the reading stopped.
  * Never throws for malformed messages: the fields decoded before the failure are returned
  * together with `error`, which is what you need to see where a message goes wrong.
  */
@@ -376,6 +378,9 @@ export function parseWithEncoding(bytes, enc, { header = 0 } = {}) {
           if (num === 55) {
             const tlv = parseTlv(data);
             if (tlv.nodes.length > 0) field.tlv = tlv;
+            // Not one data object could be read: the field is given as bytes, as a network may define
+            // it in its own way. Where the reading stopped is kept for a caller that needs it.
+            else if (tlv.error) field.tlvError = tlv.error;
           }
           break;
         }
