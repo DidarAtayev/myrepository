@@ -366,7 +366,7 @@ export const guides = [
     slug: 'iso8583-response-codes',
     draft: true,
     title: 'ISO 8583 response codes (field 39) explained',
-    lead: 'Field 39 of a response says how a card transaction ended: approved, declined with a reason, or not processed at all. Here are the codes of the 1987 edition in groups, with what each one tells you and what it leaves open.',
+    lead: 'Field 39 of a response gives the answer to a request: approved, declined with a reason, or not processed. Here are the codes of the 1987 edition in groups, with what each one tells you and what it leaves open.',
     description:
       'What the response code in field 39 of an ISO 8583 message means: 00 approved, 05 do not honour, 51 not sufficient funds, 54 expired card, 55 incorrect PIN, 91 issuer or switch inoperative and the others in groups, why networks differ, the three-digit codes of the 1993 edition, and example responses to open in a parser.',
     about: 'ISO 8583 · field 39',

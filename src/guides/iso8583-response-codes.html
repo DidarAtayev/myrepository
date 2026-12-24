@@ -1,6 +1,6 @@
-  <p>A card authorisation ends with a response message, and in it <strong>field 39, the response code</strong>. In the 1987 edition of ISO 8583 it is two characters. <code>00</code> means approved. Every other value tells you something: a decline and its reason, a request to keep the card, or that the request never reached the issuer.</p>
+  <p>A card authorisation ends with a response message, and in it <strong>field 39, the response code</strong>. In the 1987 edition of ISO 8583 it is two characters. <code>00</code> means approved. Other values can mean a conditional or partial approval, a decline with its reason, or a problem in processing the request.</p>
   <p>The codes on this page are those of the 1987 edition as they are commonly published. Card networks keep most of the meanings, change some and add codes of their own, so a network’s own list always comes first.</p>
-  <p class="jump">On this page: <a href="#where">where the code is</a> · <a href="#approved">approved</a> · <a href="#declined">declined</a> · <a href="#pickup">keep the card</a> · <a href="#request">the request itself</a> · <a href="#systems">systems</a> · <a href="#twice">reasons that appear twice</a> · <a href="#networks">networks differ</a> · <a href="#1993">the 1993 codes</a> · <a href="#chip">chip cards</a> · <a href="#try">examples to open</a></p>
+  <p class="jump">On this page: <a href="#where">where the code is</a> · <a href="#approved">approved</a> · <a href="#declined">declined</a> · <a href="#pickup">keeping the card</a> · <a href="#request">the request itself</a> · <a href="#systems">processing and routing</a> · <a href="#twice">reasons that appear twice</a> · <a href="#networks">networks differ</a> · <a href="#1993">the 1993 codes</a> · <a href="#chip">tag 8A</a> · <a href="#try">examples to open</a></p>
 
   <h2 id="where">Where the code is</h2>
   <p>Field 39 is a fixed field of two characters, letters or digits. It is in the response to a request (<code>0110</code>, <code>0210</code>, <code>0410</code>, <code>0810</code>) and in the response to an advice (<code>0130</code>, <code>0430</code>). Networks also put it into some advices and reversals, where it repeats or explains an earlier answer.</p>
@@ -20,7 +20,7 @@
   </div>
 
   <h2 id="declined">Declined: the card or the account</h2>
-  <p>With these codes the request reached someone who could decide, and the answer was not a yes. The card stays with the cardholder.</p>
+  <p>With these codes the request reached someone who could decide, and the answer was not a yes.</p>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes that decline because of the card or the account">
     <table class="stack">
       <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to know</th></tr></thead>
@@ -47,8 +47,8 @@
     </table>
   </div>
 
-  <h2 id="pickup">Declined, and keep the card</h2>
-  <p>These codes decline and also ask to keep the card. Public code lists show this with the words “pick up” or “capture” in the description: a cash machine keeps the card, and a merchant follows the instructions of the acquirer.</p>
+  <h2 id="pickup">Declines that can ask to keep the card</h2>
+  <p>Some networks attach an instruction to keep the card to particular declines. Their code lists show it with the words “pick up” or “capture” in the description, and they do not agree on which codes carry it. In the table of raw network codes in PayPal’s Braintree documentation, <code>41</code> is “Lost card pick up” on one network (Pulse) and plain “Lost card” on another (Maestro), and <code>33</code> is “Expired card pick-up” on one network and “Expired card, capture” on another. What is done with the card is a matter of the acquirer’s procedure for that network and that kind of terminal.</p>
   <div class="table-wrap full" tabindex="0" role="region" aria-label="Response codes that ask to keep the card">
     <table>
       <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th></tr></thead>
@@ -64,7 +64,7 @@
       </tbody>
     </table>
   </div>
-  <p>Lists do not agree on all of them. <code>04</code>, <code>07</code> and <code>43</code> carry “pick up” in the list of the 1987 edition as it is commonly published. For the others the wording depends on the network: the table of raw network codes in PayPal’s Braintree documentation has “Expired card pick-up” for <code>33</code> on one network and “Expired card, capture” on another, and gives <code>41</code> as “Lost card pick up” on one network and plain “Lost card” on two more.</p>
+  <p>In the list of the 1987 edition as it is commonly published, <code>04</code>, <code>07</code> and <code>43</code> carry “pick up” in their description.</p>
 
   <h2 id="request">Declined: the request itself</h2>
   <p>Here the card may be fine. Something in the message was not acceptable, so look at the message before you look at the cardholder.</p>
@@ -83,17 +83,17 @@
     </table>
   </div>
 
-  <h2 id="systems">Not processed: systems and routing</h2>
-  <p>These codes say nothing about the card. The request did not get an answer from the issuer, or could not be handled when it arrived.</p>
+  <h2 id="systems">Processing, routing and timing</h2>
+  <p>These codes are about the handling of the message and say nothing about the card.</p>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="Response codes about systems and routing">
     <table class="stack">
       <thead><tr><th scope="col">Code</th><th scope="col">Meaning</th><th scope="col">What to know</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap">91</td><td data-label="Meaning">Issuer or switch is inoperative</td><td data-label="What to know">The issuer, or a system on the way to it, did not answer.</td></tr>
+        <tr><td class="mono nowrap">91</td><td data-label="Meaning">Issuer or switch is inoperative</td><td data-label="What to know">The issuer, or a switch on the way to it, is not available.</td></tr>
         <tr><td class="mono nowrap">92</td><td data-label="Meaning">Financial institution or intermediate network facility cannot be found for routing</td><td data-label="What to know">No route to the issuer of this card number.</td></tr>
         <tr><td class="mono nowrap">96</td><td data-label="Meaning">System malfunction</td><td data-label="What to know">An error in a system that handled the message.</td></tr>
-        <tr><td class="mono nowrap">68</td><td data-label="Meaning">Response received too late</td><td data-label="What to know">An answer came after the sender had stopped waiting for it.</td></tr>
-        <tr><td class="mono nowrap">90</td><td data-label="Meaning">Cutoff is in process</td><td data-label="What to know">A switch is ending its business day and starting the next. The transaction can be sent again in a few minutes.</td></tr>
+        <tr><td class="mono nowrap">68</td><td data-label="Meaning">Response received too late</td><td data-label="What to know">A response arrived too late. The code alone does not settle what became of the transaction.</td></tr>
+        <tr><td class="mono nowrap">90</td><td data-label="Meaning">Cutoff is in process</td><td data-label="What to know">In the commonly published list, a switch is ending its business day. Network lists differ: the Braintree table has “Cutoff in progress” for <code>90</code> on one network and “Processor not signed on” on another. Check the network’s rules and the status of the transaction before sending it again.</td></tr>
         <tr><td class="mono nowrap">19</td><td data-label="Meaning">Re-enter transaction</td><td data-label="What to know">The receiver asks for the transaction to be sent again.</td></tr>
         <tr><td class="mono nowrap">06</td><td data-label="Meaning">Error</td><td data-label="What to know">An error with no further detail.</td></tr>
         <tr><td class="mono nowrap">31</td><td data-label="Meaning">Bank not supported by switch</td><td data-label="What to know">The switch does not serve this issuer.</td></tr>
@@ -103,7 +103,7 @@
   <p>The list of the 1987 edition has more codes than these tables, among them codes for file updates, such as <code>24</code> and <code>27</code>, and one for reconciliation, <code>95</code>.</p>
 
   <h2 id="twice">Reasons that appear twice</h2>
-  <p>Several reasons are in the list twice: an expired card is <code>33</code> and <code>54</code>, suspected fraud is <code>34</code> and <code>59</code>, a restricted card is <code>36</code> and <code>62</code>, and too many PIN tries are <code>38</code> and <code>75</code>. The reason is the same and the instruction differs. In network lists the lower code of each pair is the one with “pick up” or “capture” in its description, and the higher one only declines.</p>
+  <p>Several reasons are in the list twice: an expired card is <code>33</code> and <code>54</code>, suspected fraud is <code>34</code> and <code>59</code>, a restricted card is <code>36</code> and <code>62</code>, and too many PIN tries are <code>38</code> and <code>75</code>. The reason is the same. In the network lists that mark it, the lower code of each pair is the one with “pick up” or “capture” in its description.</p>
   <p>The 1993 edition makes this visible in the code itself: its codes from 100 to 199 decline, and its codes from 200 to 299 decline and ask for the card.</p>
 
   <h2 id="networks">The same code on different networks</h2>
@@ -167,9 +167,9 @@
     </table>
   </div>
 
-  <h2 id="chip">Chip cards: the same code goes to the card</h2>
-  <p>In a chip transaction the terminal hands the answer on to the card as the Authorisation Response Code, tag <code>8A</code>. EMV’s example of a message layout pairs tag <code>8A</code> with field 39.</p>
-  <p>When a transaction is not authorised online, there is no field 39 to pass on, and the terminal makes up the code itself. EMV defines four values for this:</p>
+  <h2 id="chip">How field 39 relates to EMV tag 8A</h2>
+  <p>In a chip transaction the terminal hands the answer on to the card as the Authorisation Response Code, tag <code>8A</code>. EMV’s example of a message layout pairs tag <code>8A</code> with field 39, in the two-character form described on this page.</p>
+  <p>When a transaction is completed offline, or the terminal cannot go online, there is no response from a host, and the terminal generates the code itself. EMV defines four values for this:</p>
   <div class="table-wrap full" tabindex="0" role="region" aria-label="Authorisation Response Codes that the terminal generates">
     <table>
       <thead><tr><th scope="col">Tag 8A</th><th scope="col">Meaning</th></tr></thead>
@@ -181,7 +181,7 @@
       </tbody>
     </table>
   </div>
-  <p>These four are values of tag <code>8A</code> and come from the terminal. You find them in chip data and in the terminal’s records, not in an issuer’s response.</p>
+  <p>These four are values of tag <code>8A</code> and come from the terminal. A decline that arrives online is the host’s answer and is not one of these four.</p>
 
   <h2 id="try">Examples to open</h2>
   <p>Each link opens a made-up response in the ISO 8583 parser on this site, which shows the code with its meaning next to it. The message is in the address after the <code>#</code> sign, which your browser does not send to a server.</p>

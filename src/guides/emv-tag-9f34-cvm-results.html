@@ -1,5 +1,6 @@
   <p>The <strong>CVM Results</strong>, tag <code>9F34</code>, are three bytes in which a payment terminal records how the cardholder was verified in a chip transaction: which method was the last one it performed, under which condition the card allowed that method, and how it ended. CVM stands for cardholder verification method, and the methods are a PIN, a signature, a biometric check or nothing at all.</p>
-  <p>The value <code>420300</code>, for example, says that a PIN was sent to the issuer for checking and that the terminal does not know the outcome. That is the normal state of an online PIN and no sign of a problem.</p>
+  <p>The value <code>420300</code>, for example, says that the method was online PIN and that the terminal does not know the outcome. That is the normal state of an online PIN and no sign of a problem.</p>
+  <p>This guide covers contact chip transactions as EMV 4.4 describes them. Contactless kernels can set tag 9F34 differently.</p>
   <p class="jump">On this page: <a href="#bytes">the three bytes</a> · <a href="#method">byte 1, the method</a> · <a href="#condition">byte 2, the condition</a> · <a href="#result">byte 3, the result</a> · <a href="#values">values you will meet</a> · <a href="#rules">how the terminal fills it in</a> · <a href="#with">reading it with the TVR</a> · <a href="#limits">what it does not tell you</a></p>
 
   <h2 id="bytes">The three bytes</h2>
@@ -17,20 +18,20 @@
   <p>Bytes 1 and 2 are not invented by the terminal. They are copied from a rule in the card’s CVM List (tag <code>8E</code>), in which the issuer says which methods it accepts and when. The terminal goes through the rules in order and records the last one that it performed.</p>
 
   <h2 id="method">Byte 1: the method</h2>
-  <p>Byte 1 has two parts. Bit 7 (hex <code>40</code>) says what the card wants to happen if the method is unsuccessful: with the bit at 0 cardholder verification fails, with the bit at 1 the terminal goes on to the next rule. The six lowest bits name the method. This is why every method has two values, such as <code>02</code> and <code>42</code>.</p>
+  <p>Byte 1 has two parts. Bit 7 (hex <code>40</code>) says what the card wants to happen if the method is unsuccessful: with the bit at 0 cardholder verification fails, with the bit at 1 the terminal goes on to the next rule, if there is one. The six lowest bits name the method. This is why every method has two values, such as <code>02</code> and <code>42</code>.</p>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="CVM codes in byte 1">
     <table class="stack">
       <thead><tr><th scope="col">Byte 1</th><th scope="col">Method</th><th scope="col">In plain words</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap">00 or 40</td><td data-label="Method">Fail CVM processing</td><td data-label="In plain words">A rule that makes cardholder verification fail when its condition is met.</td></tr>
+        <tr><td class="mono nowrap">00 or 40</td><td data-label="Method">Fail CVM processing</td><td data-label="In plain words">A rule that makes cardholder verification fail when its condition is met. No further rule is processed, whatever bit 7 says.</td></tr>
         <tr><td class="mono nowrap">01 or 41</td><td data-label="Method">Plaintext PIN verification performed by ICC</td><td data-label="In plain words">Offline PIN. The chip checks the PIN, which the terminal sends to it unencrypted.</td></tr>
-        <tr><td class="mono nowrap">02 or 42</td><td data-label="Method">Enciphered PIN verified online</td><td data-label="In plain words">Online PIN. The PIN goes to the issuer in encrypted form with the authorisation request.</td></tr>
+        <tr><td class="mono nowrap">02 or 42</td><td data-label="Method">Enciphered PIN verified online</td><td data-label="In plain words">Online PIN. The PIN pad enciphers the PIN on entry, to be sent in the authorisation or financial request.</td></tr>
         <tr><td class="mono nowrap">03 or 43</td><td data-label="Method">Plaintext PIN verification performed by ICC and signature</td><td data-label="In plain words">Offline PIN as above, and a signature as well.</td></tr>
         <tr><td class="mono nowrap">04 or 44</td><td data-label="Method">Enciphered PIN verification performed by ICC</td><td data-label="In plain words">Offline PIN. The chip checks the PIN, which the terminal encrypts for it first.</td></tr>
         <tr><td class="mono nowrap">05 or 45</td><td data-label="Method">Enciphered PIN verification performed by ICC and signature</td><td data-label="In plain words">The same, and a signature as well.</td></tr>
         <tr><td class="mono nowrap">06 to 0F, or 46 to 4F</td><td data-label="Method">Biometric verification</td><td data-label="In plain words">Face, finger, palm, iris and voice, in that order. The even value of each pair is checked offline by the chip, the odd value online.</td></tr>
         <tr><td class="mono nowrap">1E or 5E</td><td data-label="Method">Signature</td><td data-label="In plain words">The cardholder signs, on paper or on a screen.</td></tr>
-        <tr><td class="mono nowrap">1F or 5F</td><td data-label="Method">No CVM required</td><td data-label="In plain words">The issuer accepts the transaction without any verification of the cardholder.</td></tr>
+        <tr><td class="mono nowrap">1F or 5F</td><td data-label="Method">No CVM required</td><td data-label="In plain words">The rule lets cardholder verification end without a check of the cardholder. The payment still has to be authorised.</td></tr>
         <tr><td class="mono nowrap">3F</td><td data-label="Method">No CVM performed</td><td data-label="In plain words">Not a method from a card’s list. The terminal writes it when it performed none.</td></tr>
       </tbody>
     </table>
@@ -71,18 +72,18 @@
   </div>
 
   <h2 id="values">Values you will meet</h2>
-  <p>Each value is a link that opens it in the EMV TLV decoder on this site. Where two values are given, they differ only in bit 7 of byte 1. The condition byte is <code>03</code> in most of these examples and can be any other condition in real data.</p>
+  <p>The first value in each row is a link that opens it in the EMV TLV decoder on this site. A second value, where given, differs only in bit 7 of byte 1 and is not a link. The condition byte is <code>03</code> in most of these examples and can be any other condition in real data.</p>
   <div class="table-wrap full bleed" tabindex="0" role="region" aria-label="CVM Results values and what they mean">
     <table class="stack">
       <thead><tr><th scope="col">9F34</th><th scope="col">What happened</th><th scope="col">What goes with it</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403420300">420300</a>, 020300</td><td data-label="What happened">Online PIN. The PIN was entered and sent to the issuer.</td><td data-label="What goes with it">Result unknown. In the TVR, byte 3 bit 3 is set. Whether the PIN was right is in the issuer’s response.</td></tr>
+        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403420300">420300</a>, 020300</td><td data-label="What happened">Online PIN, as the terminal recorded it.</td><td data-label="What goes with it">Result unknown. In the TVR, byte 3 bit 3 is set. Tag 9F34 alone cannot tell you whether the issuer received the request or what it made of the PIN.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403410302">410302</a>, 010302</td><td data-label="What happened">Offline plaintext PIN, and the chip accepted it.</td><td data-label="What goes with it">Result successful.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403440302">440302</a>, 040302</td><td data-label="What happened">Offline enciphered PIN, and the chip accepted it.</td><td data-label="What goes with it">Result successful.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403010301">010301</a>, 410301</td><td data-label="What happened">Offline PIN failed, and no further method was performed.</td><td data-label="What goes with it">Result failed. In the TVR, byte 3 bit 8 is set, and other PIN bits of that byte can be set too.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34031E0300">1E0300</a>, 5E0300</td><td data-label="What happened">Signature.</td><td data-label="What goes with it">Result unknown, because a person compares the signature afterwards.</td></tr>
-        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34031F0302">1F0302</a>, 5F0302</td><td data-label="What happened">No CVM required. The issuer’s list allowed the transaction without verification.</td><td data-label="What goes with it">Result successful, although nothing was checked.</td></tr>
-        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34033F0000">3F0000</a></td><td data-label="What happened">No CVM performed, because there was nothing to do: the card does not support cardholder verification, or it has no CVM List or no rules in it.</td><td data-label="What goes with it">No TVR bit is set for this.</td></tr>
+        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34031F0302">1F0302</a>, 5F0302</td><td data-label="What happened">No CVM required. The rule that applied let cardholder verification end without a check.</td><td data-label="What goes with it">Result successful, although nothing was checked.</td></tr>
+        <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34033F0000">3F0000</a></td><td data-label="What happened">No CVM performed, because there was nothing to do: the card does not support cardholder verification, or it has no CVM List or no rules in it.</td><td data-label="What goes with it">This result sets no bit in TVR byte 3. If the card says in its AIP that it supports cardholder verification and the CVM List is not present, the terminal sets “ICC data missing”, TVR byte 1 bit 6.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F34033F0001">3F0001</a></td><td data-label="What happened">No CVM performed, although the card has rules: no condition was met, or the terminal does not support or recognise the methods whose conditions were met.</td><td data-label="What goes with it">In the TVR, byte 3 bit 8 is set. If a method was not recognised, bit 7 is set as well.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403000001">000001</a></td><td data-label="What happened">The rule “Fail CVM processing” was the last one performed.</td><td data-label="What goes with it">Result failed. In the TVR, byte 3 bit 8 is set. Book 4 notes that this rule is not recommended for cards.</td></tr>
         <tr><td class="mono nowrap"><a href="{{root}}emv-tlv-decoder/#in=9F3403030300">030300</a></td><td data-label="What happened">A combined method, offline PIN and signature: the PIN passed and the signature is not yet known.</td><td data-label="What goes with it">Result unknown.</td></tr>
@@ -115,6 +116,7 @@
     <li><strong>“Successful” does not mean that someone was verified.</strong> <code>1F0302</code> is successful and nobody was checked.</li>
     <li><strong>“Unknown” does not mean failed.</strong> It is the regular result of an online PIN and of a signature.</li>
     <li><strong>It is the terminal’s account.</strong> The issuer decides on its own data, of which this tag is only one part.</li>
+    <li><strong>It says nothing about the issuer.</strong> An online PIN recorded here may never have reached the issuer, and the tag does not carry the issuer’s verdict on it.</li>
     <li><strong>Contactless transactions follow other rules.</strong> The contactless kernels define for themselves how this tag is set, also when the cardholder is verified on a phone or a watch. Those rules are in the kernel specifications and in the documentation of the card schemes, not in the books used for this page.</li>
   </ul>
   <p>In a card message you find tag 9F34 inside field 55. See <a href="{{root}}guides/iso8583-field-55-emv-data/">the guide to field 55</a>.</p>
@@ -122,7 +124,7 @@
   <h2>Sources and scope</h2>
   <p>This guide was written against these editions, published by EMVCo:</p>
   <ul>
-    <li><a href="https://www.emvco.com/specifications/book-3-application-specification-2/">EMV Book 3, version 4.4</a> (October 2022): section 10.5 on cardholder verification and the CVM List, and Annex C3 with Table 43, the CVM codes, and Table 44, the condition codes.</li>
+    <li><a href="https://www.emvco.com/specifications/book-3-application-specification-2/">EMV Book 3, version 4.4</a> (October 2022): section 7.5 with Table 35 on the “ICC data missing” bit, section 10.5 on cardholder verification and the CVM List, and Annex C3 with Table 43, the CVM codes, and Table 44, the condition codes.</li>
     <li><a href="https://www.emvco.com/specifications/book-4-cardholder-attendant-and-acquirer-interface-requirements-2/">EMV Book 4, version 4.4</a> (October 2022): section 6.3.4 on cardholder verification, Table 2 with the setting of the CVM Results, the TVR and the TSI, and Annex A4 with Table 33, the three bytes of the CVM Results.</li>
   </ul>
   <p>The contactless kernel specifications, and the rules that card schemes and issuers add, are outside its scope. Check the ones that apply to the system you are looking at.</p>

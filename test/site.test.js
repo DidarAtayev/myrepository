@@ -344,10 +344,21 @@ test('every example that a guide opens in a tool is read by that tool, and reads
   assert.equal(inMessage.length, 91);
 
   // CVM Results: the value shown is the value handed over, and the decoder knows its method, condition and result.
-  for (const { input, text } of examples(source('emv-tag-9f34-cvm-results'))) {
+  const cvm = source('emv-tag-9f34-cvm-results');
+  const reading = (value) => describeTag(tlv(`9F3403${value}`)[0]).lines.join(' / ');
+  for (const { input, text } of examples(cvm)) {
     assert.equal(input, `9F3403${text}`);
-    const lines = describeTag(tlv(input)[0]).lines.join(' / ');
-    assert.doesNotMatch(lines, /Unknown or|RFU|not recognised/i, `${text}: ${lines}`);
-    assert.match(lines, /Result: (Unknown|Failed|Successful)$/, `${text}: ${lines}`);
+    assert.doesNotMatch(reading(text), /Unknown or|RFU|not recognised/i, `${text}: ${reading(text)}`);
+    assert.match(reading(text), /Result: (Unknown|Failed|Successful)$/, `${text}: ${reading(text)}`);
+  }
+  // The second value of a row is the first with bit 7 of byte 1 turned, and reads the same apart from that bit.
+  const pairs = [...cvm.matchAll(/">([0-9A-F]{6})<\/a>, ([0-9A-F]{6})<\/td>/g)];
+  assert.equal(pairs.length, 6);
+  const rule = / \((apply next rule|fail) if unsuccessful\)/;
+  for (const [, first, second] of pairs) {
+    assert.equal(parseInt(first.slice(0, 2), 16) ^ parseInt(second.slice(0, 2), 16), 0x40, `${first} and ${second}`);
+    assert.equal(first.slice(2), second.slice(2));
+    assert.equal(reading(second).replace(rule, ''), reading(first).replace(rule, ''));
+    assert.notEqual(reading(second), reading(first));
   }
 });

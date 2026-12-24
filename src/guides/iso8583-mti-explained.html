@@ -1,4 +1,4 @@
-  <p>Every ISO 8583 message begins with four digits, the <strong>message type indicator</strong> (MTI). <code>0100</code> asks a card issuer to authorise a payment and <code>0110</code> is the answer. <code>0420</code> says that a transaction is being reversed, and <code>0800</code> is a test of the connection. You do not have to learn these numbers by heart: each digit has a meaning of its own.</p>
+  <p>Every ISO 8583 message begins with four digits, the <strong>message type indicator</strong> (MTI). <code>0100</code> asks a card issuer to authorise a payment and <code>0110</code> is the answer. <code>0420</code> says that a transaction has been reversed, and <code>0800</code> is a network management request, such as a sign-on or an echo test. You do not have to learn these numbers by heart: each digit has a meaning of its own.</p>
   <p class="jump">On this page: <a href="#digits">the four digits</a> · <a href="#types">message types you will meet</a> · <a href="#functions">request, advice, repeat</a> · <a href="#pairs">how messages pair up</a> · <a href="#editions">editions</a> · <a href="#wire">where the MTI sits</a> · <a href="#try">examples to open</a></p>
 
   <h2 id="digits">How to read the four digits</h2>
@@ -35,10 +35,10 @@
     <table class="stack">
       <thead><tr><th scope="col">Digit</th><th scope="col">Class</th><th scope="col">What the messages are for</th></tr></thead>
       <tbody>
-        <tr><td class="mono nowrap">1</td><td data-label="Class">Authorisation</td><td data-label="What for">Asks whether a payment may go ahead. The account is not posted by this message: the money moves later, when the transaction is cleared. This is the “dual message” way of working.</td></tr>
-        <tr><td class="mono nowrap">2</td><td data-label="Class">Financial</td><td data-label="What for">Authorises and posts in one message, with no clearing file afterwards. This is the “single message” way of working.</td></tr>
+        <tr><td class="mono nowrap">1</td><td data-label="Class">Authorisation</td><td data-label="What for">Asks whether a payment may go ahead. The account is not posted by this message: posting follows in a separate step. This is the “dual message” way of working.</td></tr>
+        <tr><td class="mono nowrap">2</td><td data-label="Class">Financial</td><td data-label="What for">Asks for approval and for posting to the account in the same message. This is the “single message” way of working.</td></tr>
         <tr><td class="mono nowrap">3</td><td data-label="Class">File action</td><td data-label="What for">Adds, changes or deletes a record in a file that the other side keeps, such as a list of blocked cards.</td></tr>
-        <tr><td class="mono nowrap">4</td><td data-label="Class">Reversal and chargeback</td><td data-label="What for">A reversal (last digit 0 or 1) undoes an earlier authorisation. A chargeback (last digit 2 or 3) charges back a financial message that was already cleared.</td></tr>
+        <tr><td class="mono nowrap">4</td><td data-label="Class">Reversal and chargeback</td><td data-label="What for">Undoes or disputes an earlier message. In the public description of the standard a reversal comes from the acquirer’s side (last digit 0 or 1) and a chargeback from the issuer’s side (last digit 2 or 3). What a class 4 message means on a given network is in its specification.</td></tr>
         <tr><td class="mono nowrap">5</td><td data-label="Class">Reconciliation</td><td data-label="What for">Carries totals, so that both sides can compare what they have settled.</td></tr>
         <tr><td class="mono nowrap">6</td><td data-label="Class">Administrative</td><td data-label="What for">Administrative advices, for example that a message was rejected.</td></tr>
         <tr><td class="mono nowrap">7</td><td data-label="Class">Fee collection</td><td data-label="What for">Fees between the parties.</td></tr>
@@ -54,9 +54,9 @@
       <tbody>
         <tr><td class="mono nowrap">0</td><td data-label="Function">Request</td><td data-label="Meaning">Asks the receiver to do something. The receiver may approve or decline.</td></tr>
         <tr><td class="mono nowrap">1</td><td data-label="Function">Request response</td><td data-label="Meaning">The answer to a request.</td></tr>
-        <tr><td class="mono nowrap">2</td><td data-label="Function">Advice</td><td data-label="Meaning">Tells the receiver that something has already happened. The receiver can only accept it.</td></tr>
+        <tr><td class="mono nowrap">2</td><td data-label="Function">Advice</td><td data-label="Meaning">Reports something that has already happened. In the public description of the standard the receiver can accept it but not reject it.</td></tr>
         <tr><td class="mono nowrap">3</td><td data-label="Function">Advice response</td><td data-label="Meaning">Confirms that the advice arrived.</td></tr>
-        <tr><td class="mono nowrap">4</td><td data-label="Function">Notification</td><td data-label="Meaning">Tells the receiver about an event. As with an advice, the receiver can only accept it.</td></tr>
+        <tr><td class="mono nowrap">4</td><td data-label="Function">Notification</td><td data-label="Meaning">Reports an event, on the same terms as an advice.</td></tr>
         <tr><td class="mono nowrap">5</td><td data-label="Function">Notification acknowledgement</td><td data-label="Meaning">Confirms that the notification arrived.</td></tr>
         <tr><td class="mono nowrap">6, 7</td><td data-label="Function">Instruction and its acknowledgement</td><td data-label="Meaning">The instruction is marked as part of the 2003 edition.</td></tr>
       </tbody>
@@ -110,7 +110,7 @@
   <p>The third digit changes what the receiver is allowed to do, and that matters more than it looks.</p>
   <ul>
     <li>A <strong>request</strong> (<code>xx0x</code>) is a question. The receiver decides, and the sender waits for the response before it goes on.</li>
-    <li>An <strong>advice</strong> (<code>xx2x</code>) is a statement of fact. The action has already happened, so the receiver cannot decline it. It confirms receipt with an advice response (<code>xx3x</code>).</li>
+    <li>An <strong>advice</strong> (<code>xx2x</code>) reports something that has already happened, so the receiver is not asked for a decision. It answers with an advice response (<code>xx3x</code>). How a receiver reports an advice that it could not process depends on the network.</li>
     <li>A <strong>repeat</strong> has a last digit of 1, 3 or 5. It is the same message sent again because the first one got no answer. <code>0421</code> is the repeat of <code>0420</code>. The digit lets the receiver see that it may already have processed the first copy.</li>
   </ul>
   <p>A reversal can come in both forms. As a request (<code>0400</code>) it asks. As an advice (<code>0420</code>) it reports that the transaction has already been given up, for example after a timeout. A network’s specification says which form it uses.</p>
@@ -120,7 +120,7 @@
   <p>The MTI alone does not tell you which request a response belongs to. That is done with other fields, such as the system trace audit number (field 11) and the transmission date and time (field 7). A reversal also names the message it undoes in field 90, the original data elements, which begin with the MTI, the trace number and the date and time of the original. Which fields a network matches on is in its specification.</p>
 
   <h2 id="editions">Editions of the standard</h2>
-  <p>The first digit tells you which edition the message follows. <code>0100</code> is an authorisation request of the 1987 edition and <code>1100</code> is the same of the 1993 edition. The meaning of the other three digits stays the same, but the list of fields does not: the editions define some fields differently, and the response code in field 39 has two characters in 1987 and three digits in 1993.</p>
+  <p>The first digit tells you which edition the message follows. <code>0100</code> is an authorisation request of the 1987 edition and <code>1100</code> is the same of the 1993 edition. The other three digits keep their roles of class, function and origin. The list of fields does not stay the same: the editions define some fields differently, and the response code in field 39 has two characters in 1987 and three digits in 1993.</p>
   <p>Card networks base their messages on the standard and adapt it with fields and uses of their own. The parser on this site uses the field definitions of the 1987 edition.</p>
 
   <h2 id="wire">Where the MTI sits in a message</h2>
@@ -137,7 +137,7 @@
     <li><a href="{{root}}iso8583-parser/#in=0100723C048008C0800016411111111111111100000000000001250012150930000001231330001215291205100634909000123TERM0001MERCHANT0000001978">0100: an authorisation request</a></li>
     <li><a href="{{root}}iso8583-parser/#in=0110723800000E80800016411111111111111100000000000001250012150930000001231330001215634909000123A1B2C300TERM0001978">0110: its response, approved</a></li>
     <li><a href="{{root}}iso8583-parser/#in=0420F238000008808000000000400000000016411111111111111100000000000001250012150930000001231330001215634909000123TERM0001978010000012312150930000000000000000000000000">0420: a reversal advice with field 90</a></li>
-    <li><a href="{{root}}iso8583-parser/#in=0800822000000000000004000000000000001215093000000124301">0800: an echo test</a> and <a href="{{root}}iso8583-parser/#in=081082200000020000000400000000000000121509300000012400301">0810: its response</a></li>
+    <li><a href="{{root}}iso8583-parser/#in=0800822000000000000004000000000000001215093000000124301">0800: an echo test</a> and <a href="{{root}}iso8583-parser/#in=081082200000020000000400000000000000121509300000012400301">0810: its response</a>. Field 70 holds <code>301</code>, which the parser reads as an echo test. Each network sets the values of field 70 in its own specification.</li>
   </ul>
 
   <h2>Sources and scope</h2>

@@ -55,7 +55,7 @@ test('decodes dates, amounts, currency, country and track 2', () => {
   assert.equal(describeTag(tags['9A']).text, '2026-12-15');
   assert.equal(describeTag(tags['9F02']).text, '12500 in minor units');
   assert.equal(describeTag(tags['5F2A']).text, 'EUR');
-  assert.equal(describeTag(tags['9F1A']).text, 'Georgia');
+  assert.equal(describeTag(tags['9F1A']).text, 'Germany');
   assert.deepEqual(describeTag(tags['57']).lines.slice(0, 3), [
     'PAN: 4111111111111111',
     'Expiry (YYMM): 2912',
