@@ -1,5 +1,6 @@
 // Small DOM helpers shared by the tool pages.
 // User-supplied data is always inserted as text nodes, never as HTML.
+import { toCsv } from '../lib/csv.js';
 import { groupDigits } from '../lib/money.js';
 import { decodeText, ENCODINGS, readingOf } from '../lib/text.js';
 
@@ -114,6 +115,47 @@ export async function copyText(text, button) {
     button.textContent = 'Copy failed';
   }
   setTimeout(() => (button.textContent = original), 1400);
+}
+
+const SEPARATORS = [[',', 'Comma (English Excel)'], [';', 'Semicolon (European Excel)'], ['\t', 'Tab']];
+// The separator chosen for one file is offered again for the next result on the page.
+let separatorChoice = ',';
+
+/**
+ * The buttons that take a result away: copy it as a table, or save it as JSON or as CSV.
+ * report is { table: { columns, rows }, json } from lib/report.js. name is the name of the saved file
+ * without its ending, and says what is special about the result ("-masked", "-incomplete"): the file
+ * may be opened long after the page is closed. The buttons stand in the result panel, so they are
+ * switched off with it while the text in the box is newer than the result.
+ */
+export function exportBar(report, name, { title = 'Result' } = {}) {
+  const { columns, rows } = report.table;
+  const separator = h(
+    'select',
+    { class: 'separator', 'aria-label': 'Column separator of the CSV file' },
+    SEPARATORS.map(([value, label]) => h('option', { value, selected: value === separatorChoice }, label)),
+  );
+  separator.addEventListener('change', () => (separatorChoice = separator.value));
+  const count = `${rows.length} row${rows.length === 1 ? '' : 's'}`;
+  return h(
+    'div',
+    { class: 'panel-head export' },
+    h('h2', null, title),
+    h(
+      'div',
+      { class: 'actions' },
+      // Tabs between the cells: a paste into a spreadsheet fills one cell per value.
+      h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(toCsv(columns, rows, { delimiter: '\t' }), e.currentTarget) }, 'Copy as a table'),
+      h('button', { type: 'button', class: 'btn', onclick: () => download(`${name}.json`, `${JSON.stringify(report.json, null, 2)}\n`, 'application/json') }, 'Download JSON'),
+      h(
+        'span',
+        { class: 'csv' },
+        // The byte-order mark makes Excel read the file as UTF-8.
+        h('button', { type: 'button', class: 'btn primary', onclick: () => download(`${name}.csv`, `\uFEFF${toCsv(columns, rows, { delimiter: separator.value })}`, 'text/csv') }, `Download CSV (${count})`),
+        separator,
+      ),
+    ),
+  );
 }
 
 /**
@@ -289,9 +331,7 @@ export function wireInput({ samples = {}, run, live = true }) {
   return { input, trigger };
 }
 
-/** What a card tool says above a result in which card data is masked. */
-export const MASKED_NOTE =
-  'Masking is partial. A card number keeps its first six and last four digits, and track data beyond the expiry date and service code, cardholder names and PIN data are hidden. Fields and data objects whose content only a network or an issuer defines are shown as they are and can still hold sensitive data, so check the whole result before you share it.';
+export { MASKED_NOTE } from '../lib/report.js';
 
 /**
  * The "Mask card data" switch of a card tool (#mask). While it is on, the input box is taken off the
@@ -300,42 +340,49 @@ export const MASKED_NOTE =
  * The text itself stays in the box, so that the tool can read it and the visitor can edit it after
  * switching masking off. A masked box takes a whole message, by paste, sample or dropped file; it
  * does not take typing, which would show the message while it is typed.
- * Returns a function that brings box and note up to date and says whether the switch is on; a tool
+ * inputs are the boxes to mask: the one box of a tool, or both boxes of a tool that takes two messages.
+ * Returns a function that brings boxes and notes up to date and says whether the switch is on; a tool
  * calls it on every run.
  */
-export function maskSwitch() {
+export function maskSwitch(inputs = [$('#input')]) {
   const box = $('#mask');
-  const input = $('#input');
-  const note = h('p', { class: 'notice mask-note', id: 'mask-note', role: 'status' });
-  input.after(note);
-  const sync = () => {
-    const on = box.checked;
-    const n = input.value.length;
-    const hide = on && n > 0;
-    const focused = document.activeElement === input;
-    input.hidden = hide;
-    note.hidden = !on;
-    const text = hide
-      ? `Your text is hidden (${n} character${n === 1 ? '' : 's'}). Use Clear to paste another message, or untick “Mask card data” to see and edit this one.`
-      : 'Masking is on. Paste a whole message or load a sample: the box takes no typing while it is masked. To type or edit, untick “Mask card data” first.';
-    // Written only when it changes, so that a screen reader does not read it again on every run.
-    if (on && note.textContent !== text) note.textContent = text;
-    // The box is gone from the page, so the keyboard goes to the switch that brings it back.
-    if (hide && focused) box.focus({ preventScroll: true });
-    return on;
-  };
-  // A masked box takes text that arrives in one piece and refuses text typed a character at a time.
-  // A paste from the clipboard row of a phone keyboard is not announced as a paste: it arrives as
-  // ordinary inserted text, all of it at once, so more than one character at a time is let in.
-  input.addEventListener('beforeinput', (event) => {
-    if (!box.checked || !event.inputType.startsWith('insert')) return;
-    const whole = /Paste|Drop/.test(event.inputType) || (event.inputType === 'insertText' && (event.data ?? '').length > 1);
-    if (!whole) event.preventDefault();
+  // A page with two boxes masks both: each gets its own note, and each is taken off the page by itself.
+  const syncs = inputs.map((input, i) => {
+    const note = h('p', { class: 'notice mask-note', id: i === 0 ? 'mask-note' : `mask-note-${i + 1}`, role: 'status' });
+    input.after(note);
+    const sync = () => {
+      const on = box.checked;
+      const n = input.value.length;
+      const hide = on && n > 0;
+      const focused = document.activeElement === input;
+      input.hidden = hide;
+      note.hidden = !on;
+      const text = hide
+        ? `Your text is hidden (${n} character${n === 1 ? '' : 's'}). Use Clear to paste another message, or untick “Mask card data” to see and edit this one.`
+        : 'Masking is on. Paste a whole message or load a sample: the box takes no typing while it is masked. To type or edit, untick “Mask card data” first.';
+      // Written only when it changes, so that a screen reader does not read it again on every run.
+      if (on && note.textContent !== text) note.textContent = text;
+      // The box is gone from the page, so the keyboard goes to the switch that brings it back.
+      if (hide && focused) box.focus({ preventScroll: true });
+    };
+    // A masked box takes text that arrives in one piece and refuses text typed a character at a time.
+    // A paste from the clipboard row of a phone keyboard is not announced as a paste: it arrives as
+    // ordinary inserted text, all of it at once, so more than one character at a time is let in.
+    input.addEventListener('beforeinput', (event) => {
+      if (!box.checked || !event.inputType.startsWith('insert')) return;
+      const whole = /Paste|Drop/.test(event.inputType) || (event.inputType === 'insertText' && (event.data ?? '').length > 1);
+      if (!whole) event.preventDefault();
+    });
+    input.addEventListener('input', sync);
+    return sync;
   });
-  box.addEventListener('change', sync);
-  input.addEventListener('input', sync);
-  sync();
-  return sync;
+  const all = () => {
+    for (const sync of syncs) sync();
+    return box.checked;
+  };
+  box.addEventListener('change', all);
+  all();
+  return all;
 }
 
 /** Replaces the content of the output panel. */

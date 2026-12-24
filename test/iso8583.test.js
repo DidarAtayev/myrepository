@@ -53,7 +53,6 @@ test('round-trips every preset, including odd-length BCD and a secondary bitmap'
     39: '51', 41: 'ATM00042', 52: '0123456789ABCDEF', 70: '301', 102: 'ACC-0001',
   };
   for (const key of Object.keys(PRESETS)) {
-    if (key.includes('ebcdic')) continue; // the helper encodes text as ASCII only
     const hex = buildIso8583('0420', fields, key);
     const r = parseIso8583(hex, { preset: key, inputMode: 'hex' });
     assert.equal(r.error, null, `${key}: ${r.error}`);
@@ -66,7 +65,19 @@ test('round-trips every preset, including odd-length BCD and a secondary bitmap'
     assert.equal(f[52], fields[52], key);
     assert.equal(f[70], '301', key);
     assert.equal(f[102], 'ACC-0001', key);
+    assert.equal(f[41], 'ATM00042', key);
+    assert.equal(f[39], '51', key);
   }
+});
+
+test('an EBCDIC message is read from its own bytes, digits and letters alike', () => {
+  // The MTI 0200 in EBCDIC is F0 F2 F0 F0; the bytes below are written by hand, not by the helper.
+  const hex = 'F0F2F0F0' + '2020000000800000' + 'F0F0F0F0F0F0' + 'F0F0F0F1F2F3' + 'E3C5D9D4F0F0F0F1';
+  const r = parseIso8583(hex, { preset: 'ebcdic', inputMode: 'hex' });
+  assert.equal(r.error, null);
+  assert.equal(r.trailing, 0);
+  assert.equal(r.mti, '0200');
+  assert.deepEqual(fieldMap(r), { 3: '000000', 11: '000123', 41: 'TERM0001' });
 });
 
 test('auto-detection picks the right preset for each encoding', () => {

@@ -198,6 +198,24 @@ test('the list of updates is newest first, and the footer shows the number and d
   }
 });
 
+test('the page on testing says no more than the tests and the publishing steps do', () => {
+  const html = readFileSync(join(DIST, 'how-we-test', 'index.html'), 'utf8');
+  // "More than N automated tests": counted here as the tests written out in the test files.
+  const claimed = Number(/More than (\d+) automated tests/.exec(html)?.[1]);
+  const written = readdirSync(join(ROOT, 'test'))
+    .filter((name) => name.endsWith('.test.js'))
+    .reduce((sum, name) => sum + readFileSync(join(ROOT, 'test', name), 'utf8').split('\n').filter((line) => line.startsWith('test(')).length, 0);
+  assert.ok(claimed > 0 && written > claimed, `the page says more than ${claimed}, the test files hold ${written}`);
+  // "Publication is a separate step that starts only after all of them have passed."
+  const workflow = readFileSync(join(ROOT, '.github', 'workflows', 'site.yml'), 'utf8');
+  assert.match(workflow, /\n  test:\n[\s\S]*?- run: npm test\n/);
+  assert.match(workflow, /\n  build:\n    needs: test\n/);
+  assert.match(workflow, /\n  publish:\n    needs: build\n/);
+  // The encodings and the kernel that the page names are the ones the tools offer.
+  assert.match(html, /as text, as packed digits and in EBCDIC/);
+  assert.match(html, /Book C-2 \(Kernel 2\), version 2\.10/);
+});
+
 test('the contact address is the one in the configuration, and is given on the contact page only', () => {
   assert.match(site.contact, new RegExp(`^[a-z]+@${new URL('https://payfiletools.com').host.replace('.', '\\.')}$`));
   for (const page of pages) {

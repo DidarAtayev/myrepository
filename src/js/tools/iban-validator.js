@@ -1,6 +1,7 @@
 import { validateIban } from '../lib/iban.js';
+import { ibanReport } from '../lib/report.js';
 import { IBANS } from '../samples.js';
-import { h, kvTable, notice, show, stats, wireInput } from './ui.js';
+import { exportBar, h, kvTable, notice, show, stats, wireInput } from './ui.js';
 
 const TYPE_WORD = { n: 'digits', a: 'letters', c: 'letters or digits' };
 
@@ -62,7 +63,7 @@ function run(text) {
   const lines = text.split(/[\n;,\t]+/).map((s) => s.trim()).filter(Boolean);
   if (lines.length === 0) return show();
   const results = lines.map(validateIban);
-  show(results.length === 1 ? single(results[0]) : many(results));
+  show(exportBar(ibanReport(results), 'iban-check'), results.length === 1 ? single(results[0]) : many(results));
 }
 
 wireInput({ samples: { one: IBANS[0], list: [...IBANS, 'DE89 3704 0044 0532 0130 01', 'US12 3456 7890'].join('\n') }, run });

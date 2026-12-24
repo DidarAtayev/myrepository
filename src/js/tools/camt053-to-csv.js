@@ -25,6 +25,7 @@ setupStatementTool({
   samples: { camt053: CAMT053 },
   columns,
   defaultName: 'statement',
+  toolName: 'camt.053 to CSV converter',
   mismatchHint: 'An entry may be missing, or the file was cut off. Compare the booked entries (Ntry) and the closing booked balance (CLBD) with the bank’s original.',
   convert(text) {
     const { message, statements, warnings, problems, leftOut } = parseCamt(text);

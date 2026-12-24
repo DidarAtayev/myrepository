@@ -1,6 +1,7 @@
+import { mtReport } from '../lib/report.js';
 import { parseMt, splitMessages } from '../lib/swift-mt.js';
 import { MT103, MT940 } from '../samples.js';
-import { h, kvTable, notice, show, wireInput } from './ui.js';
+import { exportBar, h, kvTable, notice, show, wireInput } from './ui.js';
 
 function headerBlocks(mt, pick) {
   return mt.blocks
@@ -54,10 +55,13 @@ function run(text) {
   try {
     const parts = splitMessages(text);
     const messages = (parts.length ? parts : [text]).map((m) => parseMt(m));
-    show(messages.map((mt, i) => renderMessage(mt, i, messages.length)));
+    // The name of an opened file goes into the names of the files saved from it.
+    const base = (input.dataset.filename ?? 'swift-mt').replace(/\.[^.]+$/, '');
+    const report = mtReport(messages);
+    show(report.table.rows.length ? exportBar(report, `${base}-fields`) : null, messages.map((mt, i) => renderMessage(mt, i, messages.length)));
   } catch (e) {
     show(notice('error', e.message));
   }
 }
 
-wireInput({ samples: { mt103: MT103, mt940: MT940 }, run });
+const { input } = wireInput({ samples: { mt103: MT103, mt940: MT940 }, run });

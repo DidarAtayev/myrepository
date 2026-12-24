@@ -1,35 +1,30 @@
-import { cardNumbers, maskField, maskNumbersIn } from '../lib/card-mask.js';
+import { cardNumbers } from '../lib/card-mask.js';
 import { parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { iso8583Report, iso8583View, TVR_READINGS } from '../lib/report.js';
 import { flattenTlv } from '../lib/tlv.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_EMV } from '../samples.js';
 import { tlvTree } from './tlv-view.js';
-import { $, h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
+import { $, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats, wireInput } from './ui.js';
 
 const presetSelect = $('#preset');
 for (const [key, preset] of Object.entries(PRESETS)) presetSelect.append(h('option', { value: key }, preset.label));
+const profileSelect = $('#profile');
+for (const [key, label] of Object.entries(TVR_READINGS)) profileSelect.append(h('option', { value: key }, label));
 
-const TYPE_LABEL = { n: 'numeric', an: 'text', ans: 'text', z: 'track', b: 'binary', xn: 'signed amount' };
-
-// hide is null, or { pans } while card data is masked: the card numbers that the message states.
-function fieldRow(f, hide) {
-  let value = f.value;
-  if (hide) {
-    // The chip data is listed below one data object at a time, each masked by its own rule. The bytes
-    // in one piece would show the cardholder name and the track data again.
-    value = f.tlv ? `${f.value.length / 2} bytes, listed below one data object at a time` : (maskField(f.num, f.value) ?? maskNumbersIn(f.value, hide.pans));
-  }
+// f is one field as iso8583View() in lib/report.js made it, which is also what is saved.
+function fieldRow(f) {
   return h(
     'tr',
     null,
     h('td', { class: 'nowrap' }, h('span', { class: 'tagchip' }, String(f.num).padStart(3, '0'))),
-    h('td', { class: 'fname' }, f.name, h('div', { class: 'sub' }, `${TYPE_LABEL[f.type]}, ${f.variable ? 'variable length' : 'fixed length'} ${f.length}`)),
+    h('td', { class: 'fname' }, f.name, h('div', { class: 'sub' }, f.format)),
     h(
       'td',
       { class: 'mono' },
-      h('pre', null, value),
+      h('pre', null, f.value),
       f.note ? h('div', { class: 'sub' }, f.note) : null,
-      f.tlv ? tlvTree(f.tlv.nodes, hide) : null,
-      f.tlv?.error ? notice('warn', `EMV data is incomplete at offset ${f.tlv.error.offset}: ${f.tlv.error.message}`) : null,
+      f.emv ? tlvTree(f.emv) : null,
+      f.emvError ? notice('warn', f.emvError) : null,
     ),
   );
 }
@@ -52,6 +47,9 @@ function run(text) {
 
   const hide = masked ? { pans: cardNumbers({ fields: r.fields, nodes: r.fields.flatMap((f) => (f.tlv ? flattenTlv(f.tlv.nodes) : [])) }) } : null;
   const how = `${PRESETS[r.preset].label}; input read as ${r.inputMode === 'hex' ? 'a hex dump' : 'plain text'}`;
+  const profile = profileSelect.value;
+  const views = iso8583View(r, { hide, profile });
+  const report = iso8583Report(r, views, { encoding: how, masked, profile });
   show(
     r.error
       ? notice('error', `${r.error}${r.fields.length ? ' The fields read before that point are shown below.' : ' Try another encoding, or skip a transport header.'}`)
@@ -59,6 +57,8 @@ function run(text) {
     !r.error && r.trailing > 0
       ? notice('warn', `${r.trailing} byte${r.trailing === 1 ? '' : 's'} left over after the last field. The encoding may be wrong, or the message carries a trailer.`)
       : null,
+    // What a saved file holds is what the page shows: masked when the page is, and named for it.
+    r.fields.length ? exportBar(report, `iso8583-message${masked ? '-masked' : ''}${r.error ? '-incomplete' : ''}`) : null,
     r.bitmapHex
       ? stats([
           ['Message type', r.mti],
@@ -79,7 +79,7 @@ function run(text) {
             'table',
             { class: 'fields' },
             h('thead', null, h('tr', null, h('th', { scope: 'col' }, 'Field'), h('th', { scope: 'col' }, 'Name'), h('th', { scope: 'col' }, 'Value'))),
-            h('tbody', null, r.fields.map((f) => fieldRow(f, hide))),
+            h('tbody', null, views.map(fieldRow)),
           ),
         )
       : null,

@@ -1,8 +1,9 @@
 import { isRealDate } from '../lib/dates.js';
 import { creditTransferSummaries, elementName, groupHeaderSummary, identifyMessage, transactionCountNote } from '../lib/iso20022.js';
+import { xmlReport } from '../lib/report.js';
 import { parseXml } from '../lib/xml.js';
 import { CAMT053, PACS008 } from '../samples.js';
-import { h, kvTable, notice, show, stats, wireInput } from './ui.js';
+import { exportBar, h, kvTable, notice, show, stats, wireInput } from './ui.js';
 
 const MAX_NODES = 4000;
 
@@ -58,12 +59,16 @@ function run(text) {
   const transfers = creditTransferSummaries(root);
   const total = countNodes(root);
   const budget = { left: MAX_NODES };
+  const base = (input.dataset.filename ?? 'iso20022').replace(/\.[^.]+$/, '');
+  const report = xmlReport(root, { message, header, transfers });
 
   show(
     // A viewer that shows a tree seems to say that the file is in order, so what is not is said first.
     (root.faults ?? []).map((fault) => notice('error', `This is not correct XML: ${fault} The tree shows the text as it stands, but a system that receives the file can refuse it.`)),
     message.id ? null : notice('warn', 'No ISO 20022 namespace found. The tree is shown, but the message type could not be identified.'),
     count ? notice('warn', count) : null,
+    // A file saved from XML that is not correct says so in its name: it may be read without this page.
+    exportBar(report, `${base}-elements${root.faults?.length ? '-not-correct-xml' : ''}`),
     stats([
       ['Message', message.id ?? 'unknown'],
       ['Type', message.title ?? '–'],
@@ -81,4 +86,4 @@ function run(text) {
   );
 }
 
-wireInput({ samples: { pacs008: PACS008, camt053: CAMT053 }, run });
+const { input } = wireInput({ samples: { pacs008: PACS008, camt053: CAMT053 }, run });

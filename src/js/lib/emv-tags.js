@@ -463,9 +463,12 @@ export function aidName(hex) {
 
 /**
  * Describes a parsed TLV node.
- * Returns { name, text?: string, lines?: string[], bits?: [{byte, bit, label}] }.
+ * options.profile says how a TVR, or an action code with the same layout, is read: 'any' (the default)
+ * when its origin is not known, or a key of TVR_PROFILES. For a TVR read as one of those, remarks say
+ * what in the value does not fit that reading.
+ * Returns { name, text?: string, lines?: string[], bits?: [{byte, bit, label}], remarks?: string[] }.
  */
-export function describeTag(node) {
+export function describeTag(node, { profile = 'any' } = {}) {
   const entry = TAGS[node.tag];
   const out = { name: entry?.[0] ?? null };
   if (node.constructed) return out;
@@ -481,7 +484,10 @@ export function describeTag(node) {
   if (!format) return out;
 
   if (format.startsWith('bits:')) {
-    out.bits = format === 'bits:TVR' ? tvrBits(v) : decodeBits(v, BITS[format.slice(5)]);
+    out.bits = format === 'bits:TVR' ? tvrBits(v, profile) : decodeBits(v, BITS[format.slice(5)]);
+    // Action codes are masks and describe no transaction, so only the TVR itself gets remarks.
+    const remarks = node.tag === '95' ? tvrWarnings(v, profile) : [];
+    if (remarks.length > 0) out.remarks = remarks;
     if (out.bits.length === 0) out.text = 'No bits set';
     return out;
   }

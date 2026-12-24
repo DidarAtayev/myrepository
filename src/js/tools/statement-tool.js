@@ -67,7 +67,7 @@ function verdict(check, currency, mismatchHint, unchecked) {
  * columns: [{ key, label, numeric?, class?, role?, fold? }]. A column marked `fold` is left out of
  * the table on the page when it has the same value on every row; the CSV always has every column.
  */
-export function setupStatementTool({ samples, convert, columns, defaultName, mismatchHint }) {
+export function setupStatementTool({ samples, convert, columns, defaultName, mismatchHint, toolName }) {
   const csvOf = (rows) =>
     toCsv(columns, rows, { delimiter: $('#delimiter').value, decimal: $('#decimal').value });
 
@@ -98,6 +98,24 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         `Download ${what} (${rows.length} row${rows.length === 1 ? '' : 's'})`,
       );
       const copyButton = h('button', { type: 'button', class: 'btn', onclick: (e) => copyText(csvOf(rows), e.currentTarget) }, `Copy ${what}`);
+      // The same rows as JSON, under the names of the columns. Amounts keep the dot as their decimal mark.
+      const jsonOf = () =>
+        JSON.stringify(
+          {
+            tool: `${toolName} (payfiletools.com)`,
+            ...(leftOut > 0 ? { entriesLeftOut: leftOut } : {}),
+            ...(problems.length ? { problems } : {}),
+            ...(warnings.length ? { warnings } : {}),
+            statements: summaries.map((s) => ({
+              ...Object.fromEntries(s.items.map(([label, text]) => [label, String(text)])),
+              ...(s.check ? { balanceCheck: s.check.balanced ? 'passed' : 'failed' } : s.unchecked ? { balanceCheck: `not done: ${s.unchecked}` } : {}),
+            })),
+            entries: rows.map((row) => Object.fromEntries(columns.map((c) => [c.label, String(row[c.key] ?? '')]))),
+          },
+          null,
+          2,
+        );
+      const jsonButton = h('button', { type: 'button', class: 'btn', onclick: () => download(`${base}${leftOut > 0 ? '-incomplete' : ''}.json`, `${jsonOf()}\n`, 'application/json') }, leftOut > 0 ? 'Download incomplete JSON' : 'Download JSON');
 
       const value = (row, c) => String(row[c.key] ?? '');
       const folded = columns.filter((c) => c.fold && rows.length > 0 && rows.every((row) => value(row, c) === value(rows[0], c)));
@@ -117,7 +135,7 @@ export function setupStatementTool({ samples, convert, columns, defaultName, mis
         rows.length === 0 && leftOut === 0 ? notice('warn', 'The statement was read, but it contains no entries.') : null,
         rows.length ? encodingReview() : null,
         // The download comes first, so it is on screen as soon as the file has been read.
-        rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, downloadButton)) : null,
+        rows.length ? h('div', { class: 'panel-head' }, h('h2', null, 'Result'), h('div', { class: 'actions' }, copyButton, jsonButton, downloadButton)) : null,
         summaries.map((s) => [
           stats(s.items.map(([label, text, kind]) => [label, kind === 'money' ? figure(text) : text])),
           verdict(s.check, s.currency, mismatchHint, s.unchecked),

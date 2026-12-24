@@ -238,7 +238,7 @@ export const tools = [
       ],
       [
         'Which version of EMV do the bit names follow?',
-        'Version 4.4 of October 2022: Book 3 for the TVR, the TSI, the Application Interchange Profile and the CVM codes, Book 4 for the Terminal Capabilities. This includes the bits for XDA and for biometric verification that older decoders show as reserved. Contactless Kernel 2 (Book C-2, version 2.10) reads some bits of the TVR differently, and the data does not say which kind of transaction it comes from, so for those bits the decoder gives both readings.',
+        'Version 4.4 of October 2022: Book 3 for the TVR, the TSI, the Application Interchange Profile and the CVM codes, Book 4 for the Terminal Capabilities. This includes the bits for XDA and for biometric verification that older decoders show as reserved. Contactless Kernel 2 (Book C-2, version 2.10) reads some bits of the TVR differently, and the data does not say which kind of transaction it comes from, so for those bits the decoder gives both readings. If you know where the data comes from, choose the contact chip or Kernel 2 under “Read the TVR (tag 95) as”: the decoder then gives that one reading and remarks on a value that does not fit it.',
       ],
       [
         'A tag is shown as unknown. Why?',
@@ -271,6 +271,38 @@ export const tools = [
       [
         'Is it safe to paste real messages?',
         'Nothing you paste leaves your browser. Still, a production message contains a full card number and possibly a PIN block, so use test traffic. “Mask card data” hides the text you pasted and, in the result, masks the card number, track data, cardholder names and the PIN block. The masking is partial: private fields (48, 60–63, 120–127) are shown as they are, except that a card number the message states elsewhere is masked there too. They can still hold sensitive data, so check the whole result before you share it.',
+      ],
+    ],
+  },
+  {
+    slug: 'iso8583-compare',
+    group: 'cards',
+    name: 'ISO 8583 message compare',
+    title: 'Compare two ISO 8583 messages online – field by field',
+    h1: 'Compare two ISO 8583 messages',
+    lead: 'Paste two card messages, such as a request and its response. Each is decoded, and the two are set side by side: which fields are the same, which differ and which only one of them has.',
+    description:
+      'Free online ISO 8583 compare tool. Decodes two messages in ASCII, BCD or EBCDIC and shows, field by field and EMV tag by tag, what is the same, what differs and what only one message has. Runs in your browser.',
+    blurb: 'Two messages side by side: what is the same, what differs, what is missing.',
+    // Columns of the list of tools on the home page.
+    reads: 'Two ISO 8583 messages',
+    gives: 'Fields and EMV tags that differ',
+    faqs: [
+      [
+        'The two messages are in different encodings. Can they be compared?',
+        'Yes. With “Detect automatically” each message is read by itself, so one can be text and the other a hex dump of packed bytes. The values read from the fields are compared, not the bytes. If the detection picks the wrong layout, choose the encoding yourself: the choice then applies to both messages.',
+      ],
+      [
+        'Does the tool tell me whether the response is correct?',
+        'No. It shows what is the same, what differs and what only one message has. Which fields a response must repeat, and with which values, is decided by each card network, and the tool does not guess it.',
+      ],
+      [
+        'How is the EMV data in field 55 compared?',
+        'Tag by tag. The data objects of field 55 are listed under the field, each with its value in message A and in message B. A tag that stands twice in a message is compared in the order in which it appears.',
+      ],
+      [
+        'Is it safe to paste real messages?',
+        'Nothing you paste leaves your browser, but a card message holds card data, so use test data where you can. “Mask card data” hides the text in both boxes and masks card numbers, track data, cardholder names and PIN data in the result and in the files you save. Masking is partial: private fields are shown as they are.',
       ],
     ],
   },
@@ -358,7 +390,7 @@ export const guides = [
       'How to read an ISO 8583 message type indicator (MTI): the four digits for edition, class, function and origin, the message types you will meet such as 0100, 0110, 0200, 0420 and 0800, the difference between a request, an advice and a repeat, and example messages to open in a parser.',
     about: 'ISO 8583 · MTI',
     answers: 'What the four digits at the start of a card message mean, and which messages belong together',
-    tools: ['iso8583-parser'],
+    tools: ['iso8583-parser', 'iso8583-compare'],
     caveat: 'Card networks decide which message types they use and for what, so treat the specification of your network as the last word.',
     published: '2026-12-24',
   },
@@ -382,7 +414,7 @@ export const guides = [
       'What ISO 8583 field 55 (ICC data) contains and how to read it: the tag, length and value layout, an example decoded tag by tag (9F26, 9F27, 9F10, 95, 9F34 and others), the tags EMV Book 4 expects in a request and in a response, chip data that travels in other fields, and common mistakes with the length.',
     about: 'ISO 8583 · field 55',
     answers: 'Which chip data travels in field 55 of a card message, and how to take it apart',
-    tools: ['iso8583-parser', 'emv-tlv-decoder'],
+    tools: ['iso8583-parser', 'emv-tlv-decoder', 'iso8583-compare'],
     caveat: 'Card networks decide which tags field 55 carries and how it is coded, so treat the specification of your network as the last word.',
     published: '2026-12-24',
   },
@@ -409,6 +441,15 @@ export const pages = [
     h1: 'About this site',
     description:
       'What Pay File Tools is, who it is for, how the tools work without uploading anything, what they are built on, what they do not do, and who runs the site.',
+    updated: '2026-12-24',
+  },
+  {
+    slug: 'how-we-test',
+    name: 'How we test',
+    title: 'How the tools are tested',
+    h1: 'How the tools are tested',
+    description:
+      'How Pay File Tools checks its tools before anything is published: the rule never to guess, the automated tests, the comparison with the specifications, the checks in a browser, and what is not tested.',
     updated: '2026-12-24',
   },
   {
@@ -450,6 +491,18 @@ export const pages = [
 // What changed on the site, newest first. The footer shows the date of the first entry, so add
 // an entry whenever something a visitor would notice is published.
 export const updates = [
+  {
+    release: 7,
+    date: '2026-12-24',
+    title: 'Compare two ISO 8583 messages, and take the result with you from every tool',
+    items: [
+      'New tool: ISO 8583 message compare. Paste two messages, such as a request and its response, and see field by field what is the same, what differs and what only one of them has. The EMV data of field 55 is compared tag by tag.',
+      'SWIFT MT parser, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser: the result can now be copied as a table for a spreadsheet and downloaded as CSV or JSON. With “Mask card data” on, the copy and the files are masked as the page is.',
+      'MT940 and camt.053 converters: next to the CSV, the statements and their entries can be downloaded as JSON.',
+      'EMV TLV decoder and ISO 8583 parser: you can choose how the TVR (tag 95) is read, as contact chip data or as contactless Kernel 2 data. Without a choice both readings are given, as before.',
+      'New page: how the tools are tested, and what is not tested.',
+    ],
+  },
   {
     release: 6,
     date: '2026-12-24',

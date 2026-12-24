@@ -1,0 +1,54 @@
+<p class="lead">A tool that explains a payment message is useful only if you can rely on what it says. This page describes how the tools are checked before anything is published, and what is not checked.</p>
+<article class="prose">
+  <h2>The rule the tools follow: they do not guess</h2>
+  <p>What a message or a file does not state is not in the result. When a tool cannot be sure, it says so above the result and does not fill the gap. Each such case has a test of its own. Some of them:</p>
+  <ul>
+    <li>A statement entry that does not say whether the money came in or went out is named and left out of the table. It is not given a direction.</li>
+    <li>A statement is called balanced only when every entry could be read. If entries are missing from the sum, the balance is not checked, and the tool says why.</li>
+    <li>An entry without a currency is not lent the currency of the account.</li>
+    <li>A file that is not UTF-8 and names no encoding gets a warning: the tool says that it cannot know the encoding, and lets you choose it.</li>
+    <li>Some bits of the TVR mean one thing on a contact chip and another under contactless Kernel 2, and the data does not say where it comes from. The decoder gives both readings until you choose one.</li>
+    <li>Fields that only a card network or a bank defines are shown as they are, without a meaning made up for them.</li>
+  </ul>
+
+  <h2>Automated tests before every publication</h2>
+  <p>More than 140 automated tests run on every change to the site. Publication is a separate step that starts only after all of them have passed, so a change that breaks a test does not reach the site.</p>
+  <div class="table-wrap full">
+    <table>
+      <thead><tr><th scope="col">What is tested</th><th scope="col">For example</th></tr></thead>
+      <tbody>
+        <tr><td>Reading the formats</td><td>MT940 and MT103 field by field, camt.053 and pacs.008 element by element, ISO 8583 as text, as packed digits and in EBCDIC, EMV data objects with long tags and long lengths.</td></tr>
+        <tr><td>Amounts and dates</td><td>Amounts are added as decimal numbers, never as floating-point numbers, so 0.10 + 0.20 is 0.30. A date such as 30 February is reported, not shifted to another day.</td></tr>
+        <tr><td>IBAN</td><td>The check digits are calculated as the IBAN registry describes and are tested against examples from the registry. Wrong length, wrong characters and unknown countries are each reported in words.</td></tr>
+        <tr><td>The files you save</td><td>A cell that a spreadsheet would run as a formula is made harmless. A file saved from a masked result holds no full card number, no track data and no cardholder name from the fields that the tool masks.</td></tr>
+        <tr><td>Broken input</td><td>Messages that are cut off, lengths that point past the end of the data and XML nested far too deep end in an explanation, not in a page that stops working.</td></tr>
+        <tr><td>The guides</td><td>Every example that a guide opens in a tool is opened by a test as well, and has to read as the guide says. The guide to the TVR has to name every bit as the decoder does.</td></tr>
+        <tr><td>The site</td><td>Every internal link leads to a page that exists, every page is in the sitemap once, and the result of a tool cannot be saved while it no longer belongs to the text in the box.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Checked against the specifications</h2>
+  <p>A test shows that the code does what its author meant. It does not show that the author read the standard correctly. The meaning of bits and codes is therefore compared with the source documents as well, and each guide names the documents and sections it rests on.</p>
+  <ul>
+    <li><strong>EMV chip data.</strong> The bits of the TVR were compared one by one with EMV 4.4, Books 3 and 4, and with Contactless Book C-2 (Kernel 2), version 2.10.</li>
+    <li><strong>IBAN.</strong> The lengths and structures of the countries follow the IBAN registry that SWIFT publishes.</li>
+    <li><strong>ISO 8583.</strong> The standard is sold by ISO, and the parser was not written from its text. It follows the field layout of the 1987 edition as it is publicly described. Card networks change that layout, so the parser shows how it read a message and lets you set the encoding yourself.</li>
+  </ul>
+  <p>Only published standards are used. No internal document of a bank, a processor or a card scheme went into the tools or the guides.</p>
+
+  <h2>Checked in a browser</h2>
+  <p>Before a release, the pages that changed are opened by a script in Chromium, the browser engine of Chrome and Edge, at five widths from a 320-pixel phone to a 1366-pixel laptop. The script loads the samples, presses the buttons and opens the files that are saved. It checks the figures in the result, the names and the content of the files, that a masked result shows no full card number, that nothing has to be scrolled sideways and that the page reports no script error.</p>
+
+  <h2>What is not tested</h2>
+  <ul>
+    <li><strong>Firefox and Safari.</strong> The pages use only standard features of browsers, but they are checked by script in Chromium only.</li>
+    <li><strong>Real phones.</strong> Phone widths are checked in a desktop browser, not on a device.</li>
+    <li><strong>Screen readers.</strong> Inputs have labels, tables have headers and results are announced, but the pages have not been tested with a screen reader.</li>
+    <li><strong>The variant of your bank or network.</strong> The tools follow the published formats. Private fields, national rules and the specification of a card network are outside what can be tested here.</li>
+  </ul>
+  <p>The tools are not certified by SWIFT, ISO, EMVCo or any card scheme. Check a result against the official specification and the documentation of your bank before you rely on it.</p>
+
+  <h2>When something is wrong</h2>
+  <p>If a tool reads a message wrongly, <a href="{{root}}contact/">tell us</a>, with test data that shows the problem. A mistake that is confirmed gets a test first, so that it cannot come back unnoticed. Then it is corrected, and the correction is listed under <a href="{{root}}updates/">What’s new</a>.</p>
+</article>
