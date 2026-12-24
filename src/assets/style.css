@@ -102,7 +102,7 @@ main.wrap > h1:first-child { padding-top: 48px; }
 code, kbd, pre { font-family: var(--mono); font-size: 0.9em; }
 code { background: var(--field); padding: 1px 5px; }
 /* Small capital label above a block, as on a printed form. */
-.label, .panel-head > label, .pair label, .panel-head h2, .output h2 { font-size: 0.8125rem; line-height: 1.4; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
+.label, .panel-head > label, .pair > div > label, .panel-head h2, .output h2 { font-size: 0.8125rem; line-height: 1.4; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 0; }
 .label.ruled { padding-bottom: 6px; border-bottom: 1px solid var(--ink); }
 
 /* Home */
@@ -225,11 +225,11 @@ input[type='number'] { width: 5.5em; }
 
 .options { display: flex; gap: 10px 24px; flex-wrap: wrap; align-items: center; margin-top: 14px; font-size: 0.875rem; }
 .options label { display: inline-flex; align-items: center; gap: 8px; color: var(--text2); max-width: 100%; flex-wrap: wrap; }
-.options select, .export select { padding: 6px 8px; font-size: 0.875rem; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
+.options select, .export select, .panel-head .actions > select { padding: 6px 8px; font-size: 0.875rem; max-width: 100%; min-width: 0; text-overflow: ellipsis; }
 /* Two messages to compare: side by side on a wide screen, one under the other on a narrow one. */
 .pair { display: grid; gap: 16px; }
 .pair > div { min-width: 0; }
-.pair label { display: block; margin-bottom: 8px; }
+.pair > div > label { display: block; margin-bottom: 8px; }
 .pair textarea { min-height: 150px; }
 @media (min-width: 900px) { .pair { grid-template-columns: 1fr 1fr; } }
 table.cmp td { vertical-align: top; }
@@ -239,6 +239,17 @@ table.cmp td.result { font-size: 0.875rem; color: var(--muted); }
 /* What differs is marked by more than its colour: the last column says it in words. */
 table.cmp tr.differs td.mono { background: var(--warn-bg); }
 table.cmp tr.differs td.result, table.cmp tr.only td.result { color: var(--ink); font-weight: 600; }
+table.cmp tr.unread td.result { color: var(--warn); font-weight: 600; }
+table.cmp td.result .sub { font-weight: 400; margin-top: 4px; max-width: 34ch; }
+/* The settings for reading one message stay folded away until they are needed. */
+details.reading { margin-top: 2px; }
+/* The line is a touch target, so it is given height. */
+details.reading > summary { cursor: pointer; font-size: 0.875rem; color: var(--text2); padding: 9px 0; }
+details.reading > .options { margin-top: 0; }
+.output h3 { font-size: 0.8125rem; line-height: 1.4; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; margin: 28px 0 8px; }
+/* The summary is shown in full before it is copied or saved. */
+.share pre.summary { margin: 0 0 10px; padding: 12px 14px; background: var(--field); border: 1px solid var(--rule); font-family: var(--mono); font-size: 0.8125rem; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.share .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 table.cmp tr.chip td:first-child { padding-left: 20px; }
 table.cmp tr.chip td.fname { color: var(--text2); }
 /* The CSV button and the choice of its column separator stay together when the row of buttons wraps. */

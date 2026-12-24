@@ -2,8 +2,15 @@
   <div class="panel-head">
     <span class="label">Two ISO 8583 messages</span>
     <div class="actions">
-      <button type="button" class="btn" data-pair="pair">Sample: 0100 and 0110</button>
-      <button type="button" class="btn" data-pair="emv">Sample: with chip data</button>
+      <button type="button" class="btn" data-pair="approved">Try a sample pair</button>
+      <select id="example" aria-label="More sample pairs">
+        <option value="">More samples…</option>
+        <option value="declined">Declined with code 05</option>
+        <option value="trace">Response with another trace number</option>
+        <option value="amount">Response with another amount</option>
+        <option value="cut">Response that is cut off</option>
+        <option value="emv">0100 and 0110 with chip data</option>
+      </select>
       <button type="button" class="btn" id="swap">Swap A and B</button>
       <button type="button" class="btn quiet" id="clear">Clear both</button>
     </div>
@@ -12,53 +19,74 @@
     <div>
       <label for="input">Message A</label>
       <textarea id="input" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the first message, for example the request: a hex dump or the message text."></textarea>
+      <details class="reading" id="reading-a">
+        <summary>How message A is read</summary>
+        <div class="options">
+          <label>Encoding <select id="preset-a"><option value="auto">Detect automatically</option></select></label>
+          <label>Input is
+            <select id="mode-a">
+              <option value="auto">Detect automatically</option>
+              <option value="hex">A hex dump of the bytes</option>
+              <option value="text">The message as text</option>
+            </select>
+          </label>
+          <label>Header bytes to skip <input type="number" id="header-a" min="0" max="64" value="0" inputmode="numeric"></label>
+        </div>
+      </details>
     </div>
     <div>
       <label for="input-b">Message B</label>
       <textarea id="input-b" rows="6" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="Paste the second message, for example the response."></textarea>
+      <details class="reading" id="reading-b">
+        <summary>How message B is read</summary>
+        <div class="options">
+          <label>Encoding <select id="preset-b"><option value="auto">Detect automatically</option></select></label>
+          <label>Input is
+            <select id="mode-b">
+              <option value="auto">Detect automatically</option>
+              <option value="hex">A hex dump of the bytes</option>
+              <option value="text">The message as text</option>
+            </select>
+          </label>
+          <label>Header bytes to skip <input type="number" id="header-b" min="0" max="64" value="0" inputmode="numeric"></label>
+        </div>
+      </details>
     </div>
   </div>
+  <p class="hint" id="sample-note" hidden></p>
   <div class="options">
-    <label>Encoding
-      <select id="preset"><option value="auto">Detect automatically, each message by itself</option></select>
-    </label>
-    <label>Input is
-      <select id="mode">
-        <option value="auto">Detect automatically</option>
-        <option value="hex">A hex dump of the bytes</option>
-        <option value="text">The message as text</option>
-      </select>
-    </label>
-    <label>Header bytes to skip
-      <input type="number" id="header" min="0" max="64" value="0" inputmode="numeric">
-    </label>
     <label>Show
       <select id="show">
         <option value="all">All fields</option>
-        <option value="differences">Only what differs</option>
+        <option value="differences">Only what is not the same</option>
       </select>
     </label>
-    <label><input type="checkbox" id="mask"> Mask card data</label>
+    <label><input type="checkbox" id="mask" checked> Mask card data</label>
   </div>
-  <p class="hint">Use test data. “Mask card data” hides the text you pasted and masks selected card fields in the result. Private fields can still hold sensitive information, so check the whole result before you share it.</p>
+  <p class="hint">Use test data. “Mask card data” is on when the page opens: it hides the text you pasted and masks selected card fields in the result and in the files you save. Private fields can still hold sensitive information, so check the whole result before you share it.</p>
 </div>
 <div class="panel output" id="output" aria-live="polite"></div>
 
 <article class="prose">
   <h2>How the two messages are compared</h2>
   <ul>
-    <li><strong>Each message is read by itself.</strong> With “Detect automatically” the encoding of message A and of message B is worked out separately, so a request that was captured as text can be set against a response that was captured as a hex dump.</li>
-    <li><strong>Values are compared, not bytes.</strong> The amount <code>000000012500</code> is the same value whether a message carries it as twelve characters or as six packed bytes. A field counts as different when the value read from it differs.</li>
+    <li><strong>Each message is read by itself.</strong> The encoding of message A and of message B is worked out separately, so a request that was captured as text can be set against a response that was captured as a hex dump. If the detection is wrong for one of them, open “How message A is read” or “How message B is read” and set it for that message alone.</li>
+    <li><strong>Values are compared, not bytes.</strong> The amount <code>000000012500</code> is the same value whether a message carries it as twelve characters or as six packed bytes. Leading zeros are kept: a field counts as different when the value read from it differs.</li>
     <li><strong>Fields are matched by number, chip data by tag.</strong> Field 55 is taken apart, and its EMV data objects are compared one at a time. You see which tag changed, and not only that the field did.</li>
-    <li><strong>Nothing is judged.</strong> The tool does not know which fields your network expects a response to repeat. It shows what is the same, what differs and what only one of the messages has. Whether that is right is in the specification of your network.</li>
+    <li><strong>What was not read is not a difference.</strong> When a message is cut off, the fields that its bitmap lists but that could not be read are marked “Not read”. They are not counted as missing or as different, and nothing is concluded about the pair.</li>
+    <li><strong>A difference is not an error.</strong> A response leaves out fields of the request and adds its own. The tool shows what is the same, what differs and what only one message has. Whether that is right is in the specification of your network.</li>
   </ul>
+
+  <h2>A request and its response</h2>
+  <p>When the two message types are a request and its response, such as <code>0200</code> and <code>0210</code>, three fields are looked at first: the system trace audit number (field 11), the retrieval reference number (field 37) and the terminal identification (field 41). If one of them differs, the page warns that the two messages may belong to different transactions. If they agree, that fits a pair but does not prove it, because such numbers are used again. The guide to the MTI says more on <a href="{{root}}guides/iso8583-mti-explained/#pairs">how messages pair up</a>.</p>
+  <p>The amount in field 4 is read together with the currency in field 49. A difference is worked out as an amount only when both messages name the same currency and the number of its decimals is known. The response code in field 39 is given with its meaning in ISO 8583:1987; the guide to <a href="{{root}}guides/iso8583-response-codes/">response codes</a> explains the common ones.</p>
 
   <h2>What to compare</h2>
   <div class="table-wrap full">
     <table>
       <thead><tr><th scope="col">Message A and message B</th><th scope="col">What the comparison shows</th></tr></thead>
       <tbody>
-        <tr><td>A request and its response</td><td>Which fields came back, which were added, such as the approval code in field 38 and the response code in field 39, and whether the fields that tie the two together agree. The guide to the MTI says <a href="{{root}}guides/iso8583-mti-explained/#pairs">how messages pair up</a>.</td></tr>
+        <tr><td>A request and its response</td><td>Which fields came back, which were added, such as the approval code in field 38 and the response code in field 39, and whether the fields that tie the two together agree.</td></tr>
         <tr><td>One message at two points of its way</td><td>Where a value is changed between two systems, for example before and after a switch.</td></tr>
         <tr><td>A message that is approved and one that is declined</td><td>The fields and the EMV tags in which the two differ, which is where to start looking.</td></tr>
         <tr><td>A message and its repeat or reversal</td><td>What the later message keeps of the earlier one.</td></tr>
@@ -66,7 +94,8 @@
     </table>
   </div>
 
-  <h2>With masking on</h2>
-  <p>The messages are compared as they are, and masked only for the page and for the files you save. Two card numbers that differ in the masked digits look the same on the page, so the row says “Different, in the part that is hidden”. A card number that one message states is also masked where the other message repeats it.</p>
-  <p>To read a single message in full, with the meaning of each field, use the <a href="{{root}}iso8583-parser/">ISO 8583 parser</a>.</p>
+  <h2>Sharing a result</h2>
+  <p>“Copy summary” and “Save TXT” give a short text for a ticket or a chat. You see the exact text before you copy it. It holds the message types, how far each message was read, the numbers of the fields by result and the response code. It holds no card data, no identifiers, no amounts and no content of any other field.</p>
+  <p>The table itself can be copied or saved as CSV or JSON. With masking on, the messages are compared as they are and masked only for the page and for those files. Two card numbers that differ in the masked digits look the same on the page, so the row says “Different, in the part that is hidden”.</p>
+  <p>What you paste is not put into the address of the page and is not stored. To read a single message in full, with the meaning of each field, use the <a href="{{root}}iso8583-parser/">ISO 8583 parser</a>.</p>
 </article>

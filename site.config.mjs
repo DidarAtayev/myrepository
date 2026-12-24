@@ -278,23 +278,27 @@ export const tools = [
     slug: 'iso8583-compare',
     group: 'cards',
     name: 'ISO 8583 message compare',
-    title: 'Compare two ISO 8583 messages online – field by field',
+    title: 'Compare two ISO 8583 messages online – request and response, field by field',
     h1: 'Compare two ISO 8583 messages',
-    lead: 'Paste two card messages, such as a request and its response. Each is decoded, and the two are set side by side: which fields are the same, which differ and which only one of them has.',
+    lead: 'Paste two card messages, such as a request and its response. Each is decoded, and the two are set side by side: which fields are the same, which differ, which only one of them has, and whether the fields that tie a response to its request agree.',
     description:
-      'Free online ISO 8583 compare tool. Decodes two messages in ASCII, BCD or EBCDIC and shows, field by field and EMV tag by tag, what is the same, what differs and what only one message has. Runs in your browser.',
-    blurb: 'Two messages side by side: what is the same, what differs, what is missing.',
+      'Free online ISO 8583 compare tool. Decodes a request and a response in ASCII, BCD or EBCDIC and shows, field by field and EMV tag by tag, what is the same, what differs and what only one message has. Card data is masked. Runs in your browser.',
+    blurb: 'A request and its response side by side: what is the same, what differs, what is missing.',
     // Columns of the list of tools on the home page.
     reads: 'Two ISO 8583 messages',
     gives: 'Fields and EMV tags that differ',
     faqs: [
       [
         'The two messages are in different encodings. Can they be compared?',
-        'Yes. With “Detect automatically” each message is read by itself, so one can be text and the other a hex dump of packed bytes. The values read from the fields are compared, not the bytes. If the detection picks the wrong layout, choose the encoding yourself: the choice then applies to both messages.',
+        'Yes. Each message is read by itself, so one can be text and the other a hex dump of packed bytes. The values read from the fields are compared, not the bytes. If the detection picks the wrong layout for one message, open “How message A is read” or “How message B is read” under its box and set the encoding for that message alone.',
       ],
       [
         'Does the tool tell me whether the response is correct?',
-        'No. It shows what is the same, what differs and what only one message has. Which fields a response must repeat, and with which values, is decided by each card network, and the tool does not guess it.',
+        'No. It shows what is the same, what differs and what only one message has, and a difference is not an error by itself. For a request and its response it warns when the trace number (field 11), the retrieval reference number (field 37) or the terminal identification (field 41) differ, because the two messages may then belong to different transactions. Which fields a response must repeat is decided by each card network, and the tool does not guess it.',
+      ],
+      [
+        'What happens when a message is cut off?',
+        'The fields that were read are compared. The fields that the bitmap lists but that could not be read are marked “Not read”: they are not counted as missing or as different, and nothing is concluded about the pair. The detection of the encoding is not reliable for a message that is not whole, so set it yourself under the box of that message.',
       ],
       [
         'How is the EMV data in field 55 compared?',
@@ -302,7 +306,7 @@ export const tools = [
       ],
       [
         'Is it safe to paste real messages?',
-        'Nothing you paste leaves your browser, but a card message holds card data, so use test data where you can. “Mask card data” hides the text in both boxes and masks card numbers, track data, cardholder names and PIN data in the result and in the files you save. Masking is partial: private fields are shown as they are.',
+        'Nothing you paste leaves your browser, it is not put into the address of the page and it is not stored. A card message holds card data all the same, so use test data where you can. “Mask card data” is on when the page opens: it hides the text in both boxes and masks card numbers, track data, cardholder names and PIN data in the result and in the files you save. Masking is partial: private fields are shown as they are. The summary for a ticket holds no field values at all, apart from the message types and the response code.',
       ],
     ],
   },
@@ -402,7 +406,7 @@ export const guides = [
       'What the response code in field 39 of an ISO 8583 message means: 00 approved, 05 do not honour, 51 not sufficient funds, 54 expired card, 55 incorrect PIN, 91 issuer or switch inoperative and the others in groups, why networks differ, the three-digit codes of the 1993 edition, and example responses to open in a parser.',
     about: 'ISO 8583 · field 39',
     answers: 'What a response code such as 05, 51 or 91 says about a card transaction, and what it does not say',
-    tools: ['iso8583-parser'],
+    tools: ['iso8583-parser', 'iso8583-compare'],
     caveat: 'Card networks change some meanings and add codes of their own, so treat the code list of your network as the last word.',
     published: '2026-12-24',
   },
@@ -496,7 +500,7 @@ export const updates = [
     date: '2026-12-24',
     title: 'Compare two ISO 8583 messages, and take the result with you from every tool',
     items: [
-      'New tool: ISO 8583 message compare. Paste two messages, such as a request and its response, and see field by field what is the same, what differs and what only one of them has. The EMV data of field 55 is compared tag by tag.',
+      'New tool: ISO 8583 message compare. Paste two messages, such as a request and its response, and see field by field what is the same, what differs and what only one of them has. The EMV data of field 55 is compared tag by tag. For a request and its response the tool warns when the fields that tie the two together differ. Card data is masked from the start, and a short summary without field values can be copied for a ticket.',
       'SWIFT MT parser, ISO 20022 XML viewer, IBAN validator, EMV TLV decoder and ISO 8583 parser: the result can now be copied as a table for a spreadsheet and downloaded as CSV or JSON. With “Mask card data” on, the copy and the files are masked as the page is.',
       'MT940 and camt.053 converters: next to the CSV, the statements and their entries can be downloaded as JSON.',
       'EMV TLV decoder and ISO 8583 parser: you can choose how the TVR (tag 95) is read, as contact chip data or as contactless Kernel 2 data. Without a choice both readings are given, as before.',
