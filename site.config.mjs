@@ -327,6 +327,7 @@ export const guides = [
     tools: ['mt940-to-csv'],
     example: { tool: 'mt940-to-csv', sample: 'mt940', label: 'See a sample statement as a table' },
     published: '2026-12-23',
+    updated: '2026-12-25',
   },
   {
     slug: 'open-camt053-in-excel',
@@ -339,6 +340,7 @@ export const guides = [
     tools: ['camt053-to-csv', 'iso20022-xml-viewer'],
     example: { tool: 'camt053-to-csv', sample: 'camt053', label: 'See a sample statement as a table' },
     published: '2026-12-23',
+    updated: '2026-12-25',
   },
   {
     slug: 'camt053-vs-mt940',
@@ -464,7 +466,7 @@ export const pages = [
     h1: 'How the tools are tested',
     description:
       'How Pay File Tools checks its tools before anything is published: the rule never to guess, the automated tests, the comparison with the specifications, the checks in a browser, and what is not tested.',
-    updated: '2026-12-24',
+    updated: '2026-12-25',
   },
   {
     slug: 'updates',
@@ -507,7 +509,7 @@ export const pages = [
 export const updates = [
   {
     release: 8,
-    date: '2026-12-24',
+    date: '2026-12-25',
     title: 'Messages straight from a log, and shorter ways through the site',
     items: [
       'ISO 8583 parser and message compare: a hex dump with an address column, as hexdump, xxd or a packet analyser prints it, is read as it is, without the addresses and the text column.',
