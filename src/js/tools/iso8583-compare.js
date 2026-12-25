@@ -3,6 +3,7 @@
 // the address of the page: a link can only name one of the built-in samples.
 import { compareIso8583, compareReport, compareSummary, resultWord, selectRows } from '../lib/iso8583-compare.js';
 import { locateIso8583, parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { offeredSetting } from '../lib/offered.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_PAIR_EMV, ISO8583_RESPONSES } from '../samples.js';
 import { inputWords, offersNotice, partHint } from './locate-view.js';
 import { $, copyText, debounce, download, exportBar, h, MASKED_NOTE, maskSwitch, notice, show, stats, settingEvent } from './ui.js';
@@ -51,6 +52,9 @@ const settings = (side) => ({ preset: $(`#preset-${side}`).value, inputMode: $(`
 // The part of each pasted text that is read, once the visitor has taken an offer to read a message
 // that starts further in: { text, from, to, mode } or null. It holds for that text only.
 const parts = [null, null];
+// A header that an offer set belongs to the text it was offered for. Another text in that box gets
+// back what the header box held until then. A value the visitor types is theirs, and stays.
+const offered = SIDES.map((side) => offeredSetting($(`#header-${side}`)));
 const howRead = (r, i) => `${PRESETS[r.preset].label}; ${inputWords(r, parts[i])}`;
 
 const ROW_CLASS = { same: 'same', differs: 'differs', onlyA: 'only', onlyB: 'only', unread: 'unread' };
@@ -113,6 +117,7 @@ function summaryBlock(text) {
 function run() {
   const masked = masking();
   const texts = boxes.map((box) => box.value);
+  for (const [i, setting] of offered.entries()) setting.readFor(texts[i]);
   if (texts.every((t) => t.trim() === '')) return show();
   const empty = texts.findIndex((t) => t.trim() === '');
   if (empty >= 0) return show(h('p', { class: 'hint' }, `Message ${'AB'[empty]} is empty. Paste the second message, and the two are set side by side.`));
@@ -128,7 +133,7 @@ function run() {
           onTake(offer) {
             // In a dump the bytes before the message are skipped as a header; elsewhere the text is cut.
             parts[i] = offer.skip > 0 ? null : { text: texts[i], from: offer.from, to: offer.to, mode: offer.mode };
-            $(`#header-${SIDES[i]}`).value = String(offer.skip);
+            offered[i].set(texts[i], offer.skip);
             if (offer.skip > 0) $(`#reading-${SIDES[i]}`).open = true;
             sampleSettings = false;
             trigger();
@@ -142,6 +147,7 @@ function run() {
       who: `message ${'AB'[i]}`,
       onReset() {
         parts[i] = null;
+        offered[i].undo();
         trigger();
       },
     });
@@ -156,15 +162,15 @@ function run() {
       const part = parts[i];
       parsed.push(parseIso8583(part ? text.slice(part.from, part.to) : text, { ...settings(SIDES[i]), ...(part ? { inputMode: part.mode } : {}) }));
     } catch (e) {
-      return show(notice('error', `Message ${'AB'[i]}: ${e.message}`), offers(i), back(i));
+      return show(offers(i), notice('error', `Message ${'AB'[i]}: ${e.message}`), back(i));
     }
   }
   const [a, b] = parsed;
   const unread = parsed.findIndex((r) => r.fields.length === 0);
   if (unread >= 0) {
     return show(
-      notice('error', `Message ${'AB'[unread]} could not be read: ${parsed[unread].error ?? 'no field was found.'} Set its encoding under “How message ${'AB'[unread]} is read”, or use the ISO 8583 parser to look at this message alone.`),
       offers(unread),
+      notice('error', `Message ${'AB'[unread]} could not be read: ${parsed[unread].error ?? 'no field was found.'} Set its encoding under “How message ${'AB'[unread]} is read”, or use the ISO 8583 parser to look at this message alone.`),
       back(unread),
     );
   }
@@ -179,10 +185,14 @@ function run() {
   const report = compareReport(result, { ...sides, masked, selection });
   const notRead = rows.some((row) => row.status === 'unread');
 
-  show(
+  // While a complete message is on offer in a box, the comparison of the texts as they stand is not
+  // the result: it is kept, folded away, and nothing of it is copied or saved before the visitor
+  // either takes the offer or asks to see it.
+  const pending = parsed.map((r, i) => (r.error || r.trailing > 0 ? offers(i) : null));
+  const waiting = pending.map((offer, i) => (offer ? 'AB'[i] : null)).filter(Boolean);
+  const comparison = [
     parsed.map((r, i) => (r.error ? notice('error', `Message ${'AB'[i]}: ${r.error}`) : null)),
     result.notices.filter((n) => n.kind === 'warn').map((n) => notice('warn', n.text)),
-    parsed.map((r, i) => (r.error || r.trailing > 0 ? offers(i) : null)),
     parsed.map((r, i) =>
       !result.complete['AB'[i]] && r.autoDetected
         ? h('p', { class: 'hint' }, `The encoding of message ${'AB'[i]} was detected, and that can go wrong for a message that is not whole. If you know it, set it under “How message ${'AB'[i]} is read”.`)
@@ -226,6 +236,17 @@ function run() {
           notRead ? ' Rows marked “Not read” are listed here as well: they are not differences.' : '',
         )
       : null,
+  ];
+  show(
+    pending,
+    waiting.length
+      ? h(
+          'details',
+          { class: 'first-reading' },
+          h('summary', null, `Show the comparison with message ${waiting.join(' and message ')} read from ${waiting.length === 1 ? 'its' : 'their'} first character`),
+          comparison,
+        )
+      : comparison,
   );
 }
 
@@ -267,6 +288,7 @@ const forgetSample = () => {
 function load(key) {
   const sample = SAMPLES[key];
   for (const side of SIDES) setReading(side, sample.read?.[side], Boolean(sample.read?.[side]));
+  for (const setting of offered) setting.release();
   sampleSettings = true;
   [boxes[0].value, boxes[1].value] = sample.pair;
   own = false;
@@ -301,6 +323,7 @@ $('#swap').addEventListener('click', () => {
   [boxes[0].value, boxes[1].value] = [boxes[1].value, boxes[0].value];
   // The way a message is read belongs to the message and moves with it.
   parts.reverse();
+  [offered[0].held, offered[1].held] = [offered[1].held, offered[0].held];
   const [ra, rb] = SIDES.map((side) => ({ ...settings(side), open: $(`#reading-${side}`).open }));
   setReading('a', { preset: rb.preset, mode: rb.inputMode, header: rb.header }, rb.open);
   setReading('b', { preset: ra.preset, mode: ra.inputMode, header: ra.header }, ra.open);
@@ -319,6 +342,7 @@ $('#clear').addEventListener('click', () => {
 });
 for (const control of document.querySelectorAll('.options select, .options input')) {
   control.addEventListener(settingEvent(control), () => {
+    for (const [i, side] of SIDES.entries()) if (control.id === `header-${side}`) offered[i].release();
     if (control.closest('.reading')) sampleSettings = false;
     trigger();
   });

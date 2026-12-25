@@ -1,5 +1,6 @@
 import { cardNumbers } from '../lib/card-mask.js';
 import { locateIso8583, parseIso8583, PRESETS } from '../lib/iso8583.js';
+import { offeredSetting } from '../lib/offered.js';
 import { iso8583Report, iso8583View, TVR_READINGS } from '../lib/report.js';
 import { flattenTlv } from '../lib/tlv.js';
 import { ISO8583_ASCII, ISO8583_BCD, ISO8583_EMV } from '../samples.js';
@@ -36,9 +37,16 @@ const masking = maskSwitch();
 // that starts further in: { text, from, to, mode }. It holds for that text only.
 let part = null;
 let rerun = () => {};
+// A header that an offer set belongs to the text it was offered for. Another text gets back what
+// the box held until then, so that the skip of one dump is not applied to the next message. A value
+// the visitor types is theirs, and stays.
+const headerBox = $('#header');
+const offered = offeredSetting(headerBox);
+headerBox.addEventListener('input', () => offered.release());
 
 function run(text) {
   const masked = masking();
+  offered.readFor(text);
   if (text.trim() === '') return show();
   if (part && part.text !== text) part = null;
   const chosen = { preset: presetSelect.value, inputMode: $('#mode').value };
@@ -53,7 +61,7 @@ function run(text) {
           onTake(offer) {
             // In a dump the bytes before the message are skipped as a header; elsewhere the text is cut.
             part = offer.skip > 0 ? null : { text, from: offer.from, to: offer.to, mode: offer.mode };
-            $('#header').value = String(offer.skip);
+            offered.set(text, offer.skip);
             rerun();
             (offer.skip > 0 ? $('#header') : $('#output .part button'))?.focus({ preventScroll: true });
           },
@@ -64,6 +72,7 @@ function run(text) {
           masked,
           onReset() {
             part = null;
+            offered.undo();
             rerun();
           },
         })
@@ -132,4 +141,15 @@ function run(text) {
   );
 }
 
-rerun = wireInput({ samples: { ascii: ISO8583_ASCII, bcd: ISO8583_BCD, emv: ISO8583_EMV }, run }).trigger;
+rerun = wireInput({
+  samples: { ascii: ISO8583_ASCII, bcd: ISO8583_BCD, emv: ISO8583_EMV },
+  run,
+  // A built-in sample is read with the settings that read it: no header to skip, and the encoding
+  // worked out from the message. Masking is the visitor's choice and stays as it is.
+  onSample() {
+    offered.release();
+    headerBox.value = '0';
+    presetSelect.value = 'auto';
+    $('#mode').value = 'auto';
+  },
+}).trigger;

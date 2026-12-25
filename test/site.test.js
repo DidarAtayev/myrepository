@@ -325,6 +325,43 @@ test('the top of the home page shows the figures of the sample that its link loa
   for (const tool of tools) assert.equal(home.includes(`href="${tool.slug}/"`), true, tool.slug);
 });
 
+test('a reading that waits for the visitor’s choice is not what the compare page exports', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const compare = await readFile(new URL('../src/js/tools/iso8583-compare.js', import.meta.url), 'utf8');
+  const parser = await readFile(new URL('../src/js/tools/iso8583-parser.js', import.meta.url), 'utf8');
+  // Everything that can be copied or saved is one block: the buttons, the tables and the summary.
+  const start = compare.indexOf('  const comparison = [');
+  const end = compare.lastIndexOf('\n  show(\n');
+  assert.ok(start > 0 && end > start);
+  const comparison = compare.slice(start, end);
+  for (const part of ['exportBar(', 'summaryBlock(', 'stats([', 'table(result.key', 'table(rows']) assert.ok(comparison.includes(part), part);
+  // Each of them is made in that one place only.
+  for (const part of ['exportBar(', 'summaryBlock(compareSummary(', 'table(result.key', '? table(rows,']) assert.equal(compare.split(part).length - 1, 1, part);
+  // While a complete message is on offer for either box, the offers come first and that block is
+  // folded away. Outside it, nothing of the comparison is put on the page.
+  const shown = compare.slice(end, compare.indexOf('\n}\n', end));
+  assert.match(shown, /^\n  show\(\n    pending,\n    waiting\.length\n      \? h\(\n\s+'details',\n\s+\{ class: 'first-reading' \},/);
+  assert.match(shown, /\n\s+comparison,\n\s+\)\n      : comparison,\n  \);$/);
+  for (const part of ['exportBar(', 'summaryBlock(', 'table(']) assert.equal(shown.includes(part), false, part);
+  assert.match(compare, /const pending = parsed\.map\(\(r, i\) => \(r\.error \|\| r\.trailing > 0 \? offers\(i\) : null\)\);/);
+  // Where a text cannot be read at all, the offer stands above the error.
+  assert.match(compare, /return show\(offers\(i\), notice\('error', `Message \$\{'AB'\[i\]\}: \$\{e\.message\}`\), back\(i\)\);/);
+
+  // A header that an offer set is given back before another text is read, on both pages, and a
+  // header box that the visitor changes is theirs.
+  assert.match(parser, /function run\(text\) \{\n  const masked = masking\(\);\n  offered\.readFor\(text\);\n/);
+  assert.match(parser, /headerBox\.addEventListener\('input', \(\) => offered\.release\(\)\);/);
+  assert.match(parser, /offered\.set\(text, offer\.skip\);/);
+  assert.match(compare, /for \(const \[i, setting\] of offered\.entries\(\)\) setting\.readFor\(texts\[i\]\);\n  if \(texts\.every/);
+  assert.match(compare, /offered\[i\]\.set\(texts\[i\], offer\.skip\);/);
+  assert.match(compare, /if \(control\.id === `header-\$\{side\}`\) offered\[i\]\.release\(\);/);
+  // A built-in sample of the parser is read with the settings that read it.
+  assert.match(parser, /onSample\(\) \{\n    offered\.release\(\);\n    headerBox\.value = '0';\n    presetSelect\.value = 'auto';\n    \$\('#mode'\)\.value = 'auto';\n  \},/);
+  const ui = await readFile(new URL('../src/js/tools/ui.js', import.meta.url), 'utf8');
+  assert.match(ui, /input\.value = samples\[button\.dataset\.sample\] \?\? '';\n\s+onSample\?\.\(button\.dataset\.sample\);\n\s+trigger\(\);/);
+  assert.match(ui, /if \(m\[1\] === 'sample'\) onSample\?\.\(value\);\n\s+trigger\(\);/);
+});
+
 test('the menu marks the page or the part of the site that is open', () => {
   const marked = (name) => {
     const html = pages.find((p) => p.name === name).html;

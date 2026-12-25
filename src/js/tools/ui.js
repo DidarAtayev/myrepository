@@ -236,7 +236,8 @@ export function encodingDoubt() {
  */
 export const settingEvent = (control) => (control.type === 'number' ? 'input' : 'change');
 
-export function wireInput({ samples = {}, run, live = true }) {
+/** onSample(name) is called when a built-in sample has been put into the box, before it is read. */
+export function wireInput({ samples = {}, run, live = true, onSample }) {
   const input = $('#input');
   const trigger = () => {
     try {
@@ -325,6 +326,7 @@ export function wireInput({ samples = {}, run, live = true }) {
       own = false;
       forget();
       input.value = samples[button.dataset.sample] ?? '';
+      onSample?.(button.dataset.sample);
       trigger();
       reveal();
     });
@@ -370,6 +372,7 @@ export function wireInput({ samples = {}, run, live = true }) {
     input.value = text.slice(0, LINK_INPUT_LIMIT);
     own = false;
     forget();
+    if (m[1] === 'sample') onSample?.(value);
     trigger();
     // Whoever follows a link to an example came for its result, which on a phone is below the box.
     // The page is moved once more when the fonts have arrived, unless the visitor has moved it since.

@@ -508,6 +508,16 @@ export const pages = [
 // an entry whenever something a visitor would notice is published.
 export const updates = [
   {
+    release: 9,
+    date: '2026-12-25',
+    title: 'Two corrections to Release 8 in the ISO 8583 tools',
+    items: [
+      'ISO 8583 message compare: while the page offers to read a complete message that starts further into a pasted text, such as after the date and the level of a log line, the comparison of the text as it stands is folded away, with its copy and download buttons and its summary. In Release 8 that comparison stood under the offer and could be copied or saved before the offer was taken: for a log line it named a message type made of the first digits of the date, and listed fields as different that are the same in the two messages. The folded comparison can still be opened by its own line. A message that breaks off, with nothing to offer, is compared in part as before, with a warning.',
+      'ISO 8583 parser and message compare: a header that the page skipped because you took its offer for a dump is no longer kept for the next text. In Release 8, after “Skip 5 bytes and read it”, Clear and a built-in sample, the sample was read from its sixth byte and came out as another message with an error. The number of header bytes now goes back to what it was as soon as the text changes. A number that you enter yourself stays.',
+      'ISO 8583 parser: a built-in sample is always read with the settings that read it: no header bytes to skip, and the encoding detected. “Mask card data” stays as you set it.',
+    ],
+  },
+  {
     release: 8,
     date: '2026-12-25',
     title: 'Messages straight from a log, and shorter ways through the site',
